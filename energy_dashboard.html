@@ -977,6 +977,29 @@
   }
   .chart-wrap { position: relative; height: 320px; }
 
+  /* Power Demand chart: type dropdown + range-brush zoom */
+  .kw-chart-type-select {
+    background: var(--surface-2); border: 1px solid var(--line); color: var(--ink);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    padding: 5px 8px; border-radius: 3px; cursor: pointer;
+  }
+  .kw-brush-wrap {
+    position: relative; height: 40px; margin: 10px 0 4px;
+    background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+    overflow: hidden; user-select: none;
+  }
+  .kw-brush-overview { position: absolute; inset: 0; }
+  .kw-brush-selection {
+    position: absolute; top: 0; bottom: 0;
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-left: 2px solid var(--accent); border-right: 2px solid var(--accent);
+    cursor: grab;
+  }
+  .kw-brush-selection:active { cursor: grabbing; }
+  .kw-brush-handle { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; }
+  .kw-brush-handle.left { left: -5px; }
+  .kw-brush-handle.right { right: -5px; }
+
   /* Table */
   .data-table { width: 100%; border-collapse: collapse;
     font-family: 'JetBrains Mono', monospace; font-size: 12px; }
@@ -1492,9 +1515,22 @@
   <div class="panel">
     <div class="panel-head">
       <h2 id="kwChartTitle">Power Demand · 5-min intervals</h2>
-      <div class="meta" id="rangeMeta">—</div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="meta" id="rangeMeta">—</div>
+        <select id="kwChartTypeSelect" class="kw-chart-type-select" aria-label="Chart type">
+          <option value="bar">Bar</option>
+          <option value="line">Line</option>
+        </select>
+      </div>
     </div>
     <div class="chart-wrap"><canvas id="kwChart"></canvas></div>
+    <div class="kw-brush-wrap" id="kwBrushWrap">
+      <canvas id="kwBrushChart" class="kw-brush-overview"></canvas>
+      <div class="kw-brush-selection" id="kwBrushSelection">
+        <div class="kw-brush-handle left" id="kwBrushHandleLeft"></div>
+        <div class="kw-brush-handle right" id="kwBrushHandleRight"></div>
+      </div>
+    </div>
     <div class="tariff-legend" id="tariffLegend">
       <span class="tl-item"><span class="tl-swatch tl-peak"></span> Peak <span id="tlPeakDays" class="tl-time">Mon–Fri</span> <span id="tlPeakWindow" class="tl-time">08:00–22:00</span></span>
       <span class="tl-item"><span class="tl-swatch tl-offpeak"></span> Off-peak <span class="tl-time">other times</span></span>
@@ -2043,6 +2079,10 @@ let cfg = loadCfg();
 if (!cfg.activeId && cfg.devices.length) cfg.activeId = cfg.devices[0].id;
 
 let kwChart = null, kwhChart = null, lastRows = [];
+let kwChartTypeMode = 'bar';      // 'bar' | 'line' — user's chosen display for the Power Demand chart
+let kwBrushChart = null;
+let kwBrushStart = null, kwBrushEnd = null; // indices into the current valid-rows array, null = full range
+let kwBrushFullLen = -1;          // detects when the underlying data changed, to reset the brush
 
 function activeDevice() {
   return cfg.devices.find(d => d.id === cfg.activeId) || cfg.devices[0];
@@ -2087,6 +2127,70 @@ document.getElementById('deviceSelect').addEventListener('change', (e) => {
   applyPreset('all'); fetchStatus();
   tvyDeviceSwitch();
 });
+
+/* =========================
+   Power Demand chart: type toggle + brush zoom
+   ========================= */
+document.getElementById('kwChartTypeSelect').addEventListener('change', (e) => {
+  kwChartTypeMode = e.target.value === 'line' ? 'line' : 'bar';
+  if (lastRows.length) renderCharts(lastRows);
+});
+
+(function setupKwBrush() {
+  const wrap = document.getElementById('kwBrushWrap');
+  const sel = document.getElementById('kwBrushSelection');
+  const handleLeft = document.getElementById('kwBrushHandleLeft');
+  const handleRight = document.getElementById('kwBrushHandleRight');
+  if (!wrap || !sel || !handleLeft || !handleRight) return;
+
+  let dragMode = null;      // 'left' | 'right' | 'move'
+  let dragStartX = 0;
+  let dragStartIdx = [0, 0];
+
+  function startDrag(mode) {
+    return (e) => {
+      if (kwBrushFullLen < 2) return;
+      dragMode = mode;
+      dragStartX = e.clientX;
+      dragStartIdx = [kwBrushStart == null ? 0 : kwBrushStart, kwBrushEnd == null ? kwBrushFullLen - 1 : kwBrushEnd];
+      e.preventDefault();
+    };
+  }
+  handleLeft.addEventListener('mousedown', startDrag('left'));
+  handleRight.addEventListener('mousedown', startDrag('right'));
+  sel.addEventListener('mousedown', (e) => {
+    if (e.target === handleLeft || e.target === handleRight) return;
+    startDrag('move')(e);
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!dragMode) return;
+    const rect = wrap.getBoundingClientRect();
+    const n = kwBrushFullLen;
+    const dxIdx = Math.round(((e.clientX - dragStartX) / rect.width) * (n - 1));
+    let s = dragStartIdx[0], en = dragStartIdx[1];
+    if (dragMode === 'left') {
+      s = Math.max(0, Math.min(dragStartIdx[0] + dxIdx, en - 1));
+    } else if (dragMode === 'right') {
+      en = Math.min(n - 1, Math.max(dragStartIdx[1] + dxIdx, s + 1));
+    } else {
+      const span = dragStartIdx[1] - dragStartIdx[0];
+      s = Math.max(0, Math.min(dragStartIdx[0] + dxIdx, n - 1 - span));
+      en = s + span;
+    }
+    kwBrushStart = s; kwBrushEnd = en;
+    const leftPct = (s / (n - 1)) * 100;
+    const rightPct = (en / (n - 1)) * 100;
+    sel.style.left = leftPct + '%';
+    sel.style.width = Math.max(0, rightPct - leftPct) + '%';
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragMode) return;
+    dragMode = null;
+    if (lastRows.length) renderCharts(lastRows);
+  });
+})();
 
 function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3611,19 +3715,59 @@ function renderCharts(rows) {
     }
     return r.isPartial ? base + '88' : base;
   });
-  kwChart = new Chart(document.getElementById('kwChart'), {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        data: seriesData,
-        backgroundColor: barColors,
+
+  // Brush zoom range applies to the Power Demand chart only — the
+  // Cumulative Energy chart below always shows the full range, unaffected.
+  if (valid.length !== kwBrushFullLen) {
+    kwBrushStart = null; kwBrushEnd = null;
+    kwBrushFullLen = valid.length;
+  }
+  const kwB0 = (kwBrushStart == null) ? 0 : kwBrushStart;
+  const kwB1 = (kwBrushEnd == null) ? Math.max(0, valid.length - 1) : kwBrushEnd;
+  const kwLabels = labels.slice(kwB0, kwB1 + 1);
+  const kwSeriesData = seriesData.slice(kwB0, kwB1 + 1);
+  const kwBarColors = barColors.slice(kwB0, kwB1 + 1);
+
+  const kwDataset = kwChartTypeMode === 'line'
+    ? {
+        data: kwSeriesData,
+        borderColor: c.accent,
+        backgroundColor: 'transparent',
+        borderWidth: 2,
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: c.accent,
+        pointHitRadius: 8,
+        tension: 0.2,
+        fill: false,
+        segment: { borderColor: (ctx) => kwBarColors[ctx.p0DataIndex] || c.accent }
+      }
+    : {
+        data: kwSeriesData,
+        backgroundColor: kwBarColors,
         borderRadius: 1, borderSkipped: false,
         barPercentage: 1, categoryPercentage: 0.92
-      }]
+      };
+
+  const kwOpts = commonOpts(yAxisLabel);
+  kwOpts.plugins.tooltip.callbacks = {
+    title: () => '',
+    label: (item) => {
+      const dev = activeDevice() || {};
+      const name = dev.name || 'Device';
+      const metric = useKwh ? 'Energy' : 'Power Demand';
+      return name + ' / ' + metric + ' - ' + yAxisLabel + ': ' + Number(item.parsed.y).toFixed(2) + ' ' + yAxisLabel;
     },
-    options: commonOpts(yAxisLabel)
+    afterLabel: (item) => kwLabels[item.dataIndex]
+  };
+
+  kwChart = new Chart(document.getElementById('kwChart'), {
+    type: kwChartTypeMode,
+    data: { labels: kwLabels, datasets: [kwDataset] },
+    options: kwOpts
   });
+
+  renderKwBrush(labels, seriesData, kwB0, kwB1, c);
 
   kwhChart = new Chart(document.getElementById('kwhChart'), {
     type: 'line',
@@ -3639,6 +3783,47 @@ function renderCharts(rows) {
     },
     options: commonOpts('kWh (cumulative)')
   });
+}
+
+// Renders the small overview strip below the Power Demand chart and
+// positions the selection band over it. Always shows the FULL range,
+// regardless of what the main chart is currently zoomed to.
+function renderKwBrush(fullLabels, fullData, selStart, selEnd, c) {
+  if (kwBrushChart) kwBrushChart.destroy();
+  const canvas = document.getElementById('kwBrushChart');
+  if (!canvas) return;
+  kwBrushChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: fullLabels,
+      datasets: [{
+        data: fullData,
+        borderColor: c.inkSoft,
+        borderWidth: 1,
+        pointRadius: 0,
+        tension: 0.1,
+        fill: false
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } }
+    }
+  });
+
+  const n = fullLabels.length;
+  const sel = document.getElementById('kwBrushSelection');
+  if (!sel) return;
+  if (n > 1) {
+    const leftPct = (selStart / (n - 1)) * 100;
+    const rightPct = (selEnd / (n - 1)) * 100;
+    sel.style.left = leftPct + '%';
+    sel.style.width = Math.max(0, rightPct - leftPct) + '%';
+    sel.style.display = '';
+  } else {
+    sel.style.display = 'none';
+  }
 }
 function renderTable(rows) {
   // Stash for exports
