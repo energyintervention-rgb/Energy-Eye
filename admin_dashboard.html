@@ -1,0 +1,3083 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CTS Energy Eye · Admin</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><rect width='36' height='36' rx='6' fill='%23111820'/><text x='18' y='24' font-family='Arial Black,Arial,sans-serif' font-weight='900' font-size='13' fill='%2300E5FF' text-anchor='middle'>CTS</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ════════════════════════════════════════════════════════════════════════
+     CTS Energy Eye Admin Dashboard
+     Master design tokens — matches customer dashboard (intentionally identical)
+     so Admin and Customer feel like one product family.
+     ════════════════════════════════════════════════════════════════════════ */
+  :root {
+    --bg: #0e1014;
+    --bg-grid: rgba(255,255,255,0.04);
+    --surface: #171a21;
+    --surface-2: #1f2330;
+    --ink: #f0ece3;
+    --ink-soft: #9aa0aa;
+    --line: #2a2f3c;
+    --accent: #ff7a4d;
+    --good: #5ce0a0;
+    --warn: #f0c75e;
+    --bad: #ff6b5a;
+    --info: #6fb5ff;
+    --brand-cyan: #00E5FF;
+    --shadow: 0 1px 0 rgba(255,255,255,0.04), 0 8px 24px -8px rgba(0,0,0,0.6);
+  }
+  body[data-theme="light"] {
+    --bg: #f6f4ee;
+    --bg-grid: rgba(0,0,0,0.04);
+    --surface: #ffffff;
+    --surface-2: #ebe7dc;
+    --ink: #2a1f15;
+    --ink-soft: #6b6157;
+    --line: #d8d0bf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* Custom scrollbar — hides the up/down arrow buttons that Windows Chrome
+     renders for default scrollbars (they look like a spinner widget at the
+     top-right of the viewport). Slim, theme-aware track + thumb instead. */
+  * { scrollbar-width: thin; scrollbar-color: var(--ink-soft) var(--surface); }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ink-soft); border-radius: 5px;
+    border: 2px solid var(--surface);
+  }
+  ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+  /* Hide the up/down arrow buttons — they're what creates the "spinner" look */
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-corner { background: var(--surface); }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 14px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: linear-gradient(var(--bg-grid) 1px, transparent 1px), linear-gradient(90deg, var(--bg-grid) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ═════ LOGIN GATE ═════ */
+  .login-screen {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg);
+    padding: 24px;
+  }
+  .login-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 40px 36px; max-width: 380px; width: 100%;
+    box-shadow: var(--shadow);
+    position: relative;
+  }
+  .login-logo {
+    width: 56px; height: 56px; border-radius: 8px; background: #111820;
+    display: grid; place-items: center; margin: 0 auto 24px;
+  }
+  .login-logo svg { width: 44px; height: 44px; }
+  .login-title {
+    text-align: center; font-size: 18px; font-weight: 600; color: var(--ink);
+    letter-spacing: -0.3px; margin-bottom: 4px;
+  }
+  .login-subtitle {
+    text-align: center; font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--accent); letter-spacing: 2.4px;
+    text-transform: uppercase; font-weight: 600; margin-bottom: 28px;
+  }
+  .login-field {
+    margin-bottom: 14px;
+  }
+  .login-field label {
+    display: block; font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--ink-soft); letter-spacing: 1.2px;
+    text-transform: uppercase; margin-bottom: 6px; font-weight: 600;
+  }
+  .login-field input {
+    width: 100%; padding: 10px 12px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 2px;
+    color: var(--ink); font-family: 'JetBrains Mono', monospace; font-size: 14px;
+    letter-spacing: 0.5px; transition: border-color 0.15s;
+  }
+  .login-field input:focus { outline: none; border-color: var(--accent); }
+  .login-btn {
+    width: 100%; padding: 11px;
+    background: var(--accent); border: none; border-radius: 2px;
+    color: #fff; font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.5px;
+    cursor: pointer; transition: filter 0.15s;
+    margin-top: 10px;
+  }
+  .login-btn:hover { filter: brightness(1.1); }
+  .login-btn:active { transform: scale(0.99); }
+  .login-error {
+    background: color-mix(in srgb, var(--bad) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent);
+    color: var(--bad);
+    padding: 8px 12px; border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    margin-top: 12px; text-align: center;
+    display: none;
+  }
+  .login-error.show { display: block; }
+  .login-footer {
+    margin-top: 24px; padding-top: 18px;
+    border-top: 1px solid var(--line);
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: var(--ink-soft); letter-spacing: 0.5px;
+    text-align: center; line-height: 1.6;
+  }
+
+  /* ═════ MAIN VIEW (post-login) ═════ */
+  .main-view {
+    display: none;
+    position: relative; z-index: 1;
+    padding: 24px;
+  }
+  .main-view.unlocked { display: block; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 20px; margin-bottom: 24px;
+    padding-bottom: 18px; border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 14px;
+  }
+  .brand-logo {
+    width: 40px; height: 40px; border-radius: 8px; background: #111820;
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-logo svg { width: 32px; height: 32px; }
+  .brand-text { display: flex; flex-direction: column; gap: 2px; }
+  .brand-name {
+    font-size: 17px; font-weight: 600; color: var(--ink);
+    letter-spacing: -0.3px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .admin-badge {
+    display: inline-flex; padding: 2px 8px; border-radius: 2px;
+    background: var(--accent); color: #fff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; font-weight: 700; letter-spacing: 1.4px;
+    text-transform: uppercase;
+  }
+  .brand-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 1.4px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .header-actions {
+    display: flex; align-items: center; gap: 8px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 2px;
+    background: var(--surface); border: 1px solid var(--line);
+    color: var(--ink); font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px; font-weight: 500; letter-spacing: 0.3px;
+    cursor: pointer; transition: border-color 0.15s, background 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger:hover { border-color: var(--bad); color: var(--bad); }
+  .btn .icon { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+  .session-info {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 0.5px;
+    margin-right: 8px;
+  }
+  .session-info .lock-timer { color: var(--warn); }
+
+  /* Status bar */
+  .status-bar {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 12px 16px; margin-bottom: 18px;
+    display: flex; gap: 24px; align-items: center;
+    flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--ink-soft); letter-spacing: 0.3px;
+  }
+  .status-bar .item .lbl { color: var(--ink-soft); }
+  .status-bar .item .val { color: var(--ink); font-weight: 600; margin-left: 6px; }
+  .conn-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--ink-soft); margin-right: 6px;
+  }
+  .conn-dot.good { background: var(--good); box-shadow: 0 0 8px var(--good); }
+  .conn-dot.warn { background: var(--warn); }
+  .conn-dot.bad  { background: var(--bad); }
+
+  /* Counter row — fleet overview stats */
+  .counter-row {
+    display: grid; grid-template-columns: repeat(6, 1fr);
+    gap: 12px; margin-bottom: 22px;
+  }
+  .counter {
+    position: relative;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 16px 18px;
+    border-left: 3px solid var(--accent);
+  }
+  .counter.good   { border-left-color: var(--good); }
+  .counter.warn   { border-left-color: var(--warn); }
+  .counter.bad    { border-left-color: var(--bad); }
+  .counter.info   { border-left-color: var(--info); }
+  .counter .label {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 1.4px;
+    text-transform: uppercase; font-weight: 600; margin-bottom: 8px;
+  }
+  .counter .value {
+    font-family: 'JetBrains Mono', monospace; font-size: 26px;
+    color: var(--ink); font-weight: 700; letter-spacing: -0.5px;
+    line-height: 1;
+  }
+  .counter .sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 0.4px; margin-top: 6px;
+  }
+  @media (max-width: 1100px) {
+    .counter-row { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .counter-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* Fleet panel */
+  .panel {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 22px; margin-bottom: 14px; box-shadow: var(--shadow);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 18px; flex-wrap: wrap;
+  }
+  .panel-head h2 {
+    font-size: 14px; font-weight: 600; color: var(--ink); letter-spacing: -0.2px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-head h2::before { content: "◆"; color: var(--accent); font-size: 9px; }
+  .panel-head .meta {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 0.5px;
+  }
+
+  /* Fleet filter row */
+  .filter-row {
+    display: flex; gap: 10px; margin-bottom: 14px;
+    flex-wrap: wrap; align-items: center;
+  }
+  .search-input {
+    flex: 1; min-width: 200px;
+    padding: 8px 12px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 2px;
+    color: var(--ink); font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    letter-spacing: 0.3px;
+  }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+  .filter-select {
+    padding: 8px 10px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 2px;
+    color: var(--ink); font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    color-scheme: dark;
+  }
+  body[data-theme="light"] .filter-select,
+  body[data-theme="light"] .search-input { color-scheme: light; }
+  .filter-select:focus { outline: none; border-color: var(--accent); }
+  .filter-result-count {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 0.4px;
+    margin-left: auto;
+  }
+
+  /* Fleet table */
+  .fleet-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line); border-radius: 2px;
+  }
+  .fleet-table {
+    width: 100%; border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+  }
+  .fleet-table thead th {
+    background: var(--surface-2); color: var(--ink-soft);
+    padding: 10px 12px; text-align: left;
+    font-size: 10px; letter-spacing: 1.2px;
+    text-transform: uppercase; font-weight: 600;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer; user-select: none;
+    white-space: nowrap; position: sticky; top: 0; z-index: 1;
+  }
+  .fleet-table thead th.sortable:hover { color: var(--accent); }
+  .fleet-table thead th.sorted::after {
+    content: " ▾"; color: var(--accent); font-size: 9px;
+  }
+  .fleet-table thead th.sorted.asc::after { content: " ▴"; }
+  .fleet-table tbody td {
+    padding: 10px 12px; border-bottom: 1px solid var(--line);
+    color: var(--ink); white-space: nowrap;
+  }
+  .fleet-table tbody tr { transition: background 0.1s; }
+  .fleet-table tbody tr:hover { background: var(--surface-2); }
+  .fleet-table tbody tr:last-child td { border-bottom: none; }
+  .health-pill {
+    display: inline-block; padding: 2px 8px; border-radius: 2px;
+    font-size: 9px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .health-pill.healthy {
+    background: color-mix(in srgb, var(--good) 15%, transparent);
+    color: var(--good);
+    border: 1px solid color-mix(in srgb, var(--good) 30%, transparent);
+  }
+  .health-pill.warning {
+    background: color-mix(in srgb, var(--warn) 15%, transparent);
+    color: var(--warn);
+    border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  }
+  .health-pill.critical, .health-pill.error {
+    background: color-mix(in srgb, var(--bad) 15%, transparent);
+    color: var(--bad);
+    border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent);
+  }
+  .health-pill.unknown {
+    background: var(--surface-2); color: var(--ink-soft);
+    border: 1px solid var(--line);
+  }
+  .battery-cell {
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .battery-bar {
+    width: 36px; height: 6px;
+    background: var(--surface-2); border-radius: 1px;
+    overflow: hidden; position: relative;
+  }
+  .battery-fill {
+    height: 100%; transition: width 0.3s;
+  }
+  .battery-fill.good { background: var(--good); }
+  .battery-fill.warn { background: var(--warn); }
+  .battery-fill.bad  { background: var(--bad); }
+  .row-actions {
+    display: inline-flex; gap: 6px;
+  }
+  .row-action-btn {
+    padding: 4px 9px; border-radius: 2px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    color: var(--ink-soft); font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.5px;
+    cursor: pointer; transition: all 0.15s;
+    text-decoration: none;
+  }
+  .row-action-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .partner-pill {
+    display: inline-block; padding: 1px 6px; border-radius: 2px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    font-size: 9px; color: var(--ink-soft); letter-spacing: 0.5px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .partner-pill.au { color: var(--info); border-color: color-mix(in srgb, var(--info) 30%, transparent); }
+  .partner-pill.sg { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+  .empty-state {
+    padding: 60px 20px; text-align: center;
+    color: var(--ink-soft);
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Export modal */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 999;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 24px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    max-width: 540px; width: 100%;
+    box-shadow: var(--shadow);
+    max-height: 90vh; overflow-y: auto;
+  }
+  .modal-head {
+    padding: 18px 22px; border-bottom: 1px solid var(--line);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-head h3 {
+    font-size: 14px; font-weight: 600; color: var(--ink);
+    letter-spacing: -0.2px;
+  }
+  .modal-close {
+    background: none; border: none; cursor: pointer;
+    color: var(--ink-soft); font-size: 18px; padding: 2px 6px;
+  }
+  .modal-close:hover { color: var(--bad); }
+  .modal-body { padding: 22px; }
+  .modal-body .field { margin-bottom: 14px; }
+  .modal-body label {
+    display: block; font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--ink-soft); letter-spacing: 1.2px;
+    text-transform: uppercase; margin-bottom: 6px; font-weight: 600;
+  }
+  .modal-body input, .modal-body select {
+    width: 100%; padding: 8px 10px;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 2px;
+    color: var(--ink); font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    letter-spacing: 0.3px;
+    color-scheme: dark;
+  }
+  body[data-theme="light"] .modal-body input,
+  body[data-theme="light"] .modal-body select { color-scheme: light; }
+  .modal-body input:focus, .modal-body select:focus { outline: none; border-color: var(--accent); }
+  .modal-body .field-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  }
+  .modal-foot {
+    padding: 14px 22px; border-top: 1px solid var(--line);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+  .modal-status {
+    padding: 10px 22px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--ink-soft); letter-spacing: 0.3px;
+  }
+  .modal-status.loading { color: var(--info); }
+  .modal-status.error { color: var(--bad); }
+  .modal-status.ok { color: var(--good); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; right: -100px; z-index: 1100;
+    padding: 12px 18px; border-radius: 2px;
+    background: var(--surface); border: 1px solid var(--accent);
+    color: var(--ink); font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; letter-spacing: 0.3px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    opacity: 0; pointer-events: none;
+    transition: right 0.3s, opacity 0.3s;
+    max-width: 380px;
+  }
+  .toast.show {
+    right: 24px;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .toast.success { border-color: var(--good); }
+  .toast.error   { border-color: var(--bad); }
+
+  /* Footer */
+  footer {
+    margin-top: 28px; padding: 18px 0;
+    border-top: 1px solid var(--line);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 0.5px;
+    text-align: center;
+  }
+
+  /* Theme toggle */
+  .theme-toggle {
+    background: none; border: 1px solid var(--line); border-radius: 50%;
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    cursor: pointer; color: var(--ink-soft);
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ═════ HEALTH REPORT VIEW ═════ */
+  .view-fleet, .view-health { display: none; }
+  .view-fleet.active, .view-health.active { display: block; }
+
+  .report-head {
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .report-title {
+    font-size: 22px; font-weight: 700; color: var(--ink);
+    letter-spacing: -0.4px;
+  }
+  .report-sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--ink-soft); letter-spacing: 0.3px;
+    margin-bottom: 18px;
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+  }
+  .report-sub .pill {
+    display: inline-flex; padding: 2px 8px; border-radius: 2px;
+    background: var(--surface-2); border: 1px solid var(--line);
+    font-size: 9px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700;
+  }
+  .report-status-pill {
+    display: inline-flex; padding: 3px 10px; border-radius: 2px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: 1.4px; text-transform: uppercase; font-weight: 700;
+  }
+  .report-status-pill.healthy {
+    background: color-mix(in srgb, var(--good) 18%, transparent);
+    color: var(--good);
+    border: 1px solid color-mix(in srgb, var(--good) 40%, transparent);
+  }
+  .report-status-pill.degraded, .report-status-pill.warning {
+    background: color-mix(in srgb, var(--warn) 18%, transparent);
+    color: var(--warn);
+    border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  }
+  .report-status-pill.critical, .report-status-pill.error {
+    background: color-mix(in srgb, var(--bad) 18%, transparent);
+    color: var(--bad);
+    border: 1px solid color-mix(in srgb, var(--bad) 40%, transparent);
+  }
+
+  /* 4-panel grid */
+  .report-cards {
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    gap: 12px; margin-bottom: 22px;
+  }
+  @media (max-width: 1100px) { .report-cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 640px)  { .report-cards { grid-template-columns: 1fr; } }
+  .report-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 18px 20px;
+  }
+  .report-card h3 {
+    font-size: 13px; font-weight: 600; color: var(--ink);
+    margin-bottom: 14px; letter-spacing: -0.2px;
+  }
+  .report-row {
+    display: flex; justify-content: space-between; align-items: baseline;
+    padding: 6px 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    border-bottom: 1px dashed transparent;
+  }
+  .report-row .k { color: var(--ink-soft); letter-spacing: 0.3px; }
+  .report-row .v { color: var(--ink); font-weight: 700; letter-spacing: 0.3px; }
+  .report-row .v.good { color: var(--good); }
+  .report-row .v.warn { color: var(--warn); }
+  .report-row .v.bad  { color: var(--bad); }
+  .report-row .v.info { color: var(--info); }
+  .report-bar {
+    height: 6px; background: var(--surface-2); border-radius: 1px;
+    margin-top: 4px; overflow: hidden;
+  }
+  .report-bar .fill { height: 100%; }
+  .report-bar .fill.good { background: var(--good); }
+  .report-bar .fill.warn { background: var(--warn); }
+  .report-bar .fill.bad  { background: var(--bad); }
+  .report-card.disabled {
+    opacity: 0.6; border-style: dashed;
+  }
+  .report-card.disabled .v { color: var(--ink-soft); }
+
+  /* Recent transmissions table */
+  .tx-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--line); border-radius: 2px;
+  }
+  .tx-table {
+    width: 100%; border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+  }
+  .tx-table thead th {
+    background: var(--surface-2); color: var(--ink-soft);
+    padding: 9px 8px; text-align: right;
+    font-size: 9px; letter-spacing: 1.2px;
+    text-transform: uppercase; font-weight: 700;
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .tx-table thead th:first-child,
+  .tx-table thead th.left { text-align: left; }
+  .tx-table tbody td {
+    padding: 8px; border-bottom: 1px solid var(--line);
+    color: var(--ink); white-space: nowrap;
+    text-align: right;
+  }
+  .tx-table tbody td:first-child,
+  .tx-table tbody td.left { text-align: left; }
+  .tx-table tbody tr:hover { background: var(--surface-2); }
+  .tx-table tbody tr:last-child td { border-bottom: none; }
+  .tx-time {
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .tx-time .utc { color: var(--ink); font-weight: 600; }
+  .tx-time .local { color: var(--ink-soft); font-size: 10px; }
+  .tx-buckets { letter-spacing: 0.1px; }
+  .tx-buckets span { display: inline-block; min-width: 36px; text-align: right; margin-right: 4px; }
+  .v-zero { color: var(--ink-soft); }
+  .v-flag { color: var(--warn); }
+  .v-bad  { color: var(--bad); }
+  .v-good { color: var(--good); }
+
+  /* ═════ EMBEDDED CUSTOMER DASHBOARD VIEW ═════ */
+  .view-customer { display: none; }
+  .view-customer.active { display: block; }
+  .customer-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .customer-toolbar .info {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--ink-soft); letter-spacing: 0.3px;
+  }
+  .customer-frame {
+    width: 100%;
+    height: calc(100vh - 140px);
+    min-height: 600px;
+    border: 1px solid var(--line); border-radius: 2px;
+    background: var(--bg);
+  }
+
+  /* ═════ TAB BAR (top-level navigation) ═════ */
+  .tab-bar {
+    display: flex; gap: 2px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+  }
+  .tab {
+    background: none; border: none; cursor: pointer;
+    padding: 10px 18px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px; font-weight: 500; letter-spacing: 0.2px;
+    color: var(--ink-soft);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: color 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .tab:hover { color: var(--ink); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+  }
+  .tab .count {
+    display: inline-block;
+    background: var(--surface-2); border-radius: 2px;
+    padding: 1px 6px; margin-left: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 700;
+  }
+  .tab.active .count {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--accent);
+  }
+
+  /* ═════ ENTITY CARDS (customers / sites grid) ═════ */
+  .entity-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 12px;
+  }
+  .entity-card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 2px;
+    padding: 18px 20px; box-shadow: var(--shadow);
+    transition: border-color 0.15s;
+    cursor: pointer;
+  }
+  .entity-card:hover { border-color: var(--accent); }
+  .entity-card .title {
+    font-size: 14px; font-weight: 600; color: var(--ink);
+    margin-bottom: 4px; letter-spacing: -0.2px;
+    word-break: break-word;
+  }
+  .entity-card .subtitle {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--ink-soft); letter-spacing: 0.4px;
+    margin-bottom: 14px; word-break: break-word;
+  }
+  .entity-card .stats-row {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px dashed var(--line);
+  }
+  .entity-card .stat .v {
+    font-family: 'JetBrains Mono', monospace; font-size: 18px;
+    color: var(--ink); font-weight: 700; letter-spacing: -0.2px;
+  }
+  .entity-card .stat .k {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: var(--ink-soft); letter-spacing: 1.2px;
+    text-transform: uppercase; font-weight: 600;
+  }
+  .entity-card .meta-row {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 12px;
+  }
+  .entity-card .chip {
+    display: inline-block;
+    background: var(--surface-2); border: 1px solid var(--line);
+    border-radius: 2px; padding: 2px 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--ink-soft); letter-spacing: 0.4px;
+  }
+
+  /* ═════ COMMISSIONING TIMELINE ═════ */
+  .commission-modal { max-width: 720px; }
+  .commission-timeline {
+    list-style: none; padding: 0; margin: 0;
+    position: relative;
+  }
+  .commission-timeline::before {
+    content: ''; position: absolute;
+    left: 9px; top: 8px; bottom: 8px;
+    width: 2px; background: var(--line);
+  }
+  .commission-event {
+    position: relative; padding: 10px 0 10px 30px;
+    border-bottom: 1px dashed var(--line);
+  }
+  .commission-event:last-child { border-bottom: none; }
+  .commission-event::before {
+    content: ''; position: absolute;
+    left: 5px; top: 16px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg);
+  }
+  .commission-event.evt-install::before { background: var(--good); }
+  .commission-event.evt-decommission::before { background: var(--bad); }
+  .commission-event.evt-assign::before { background: var(--info); }
+  .commission-event .ev-head {
+    display: flex; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 4px;
+  }
+  .commission-event .ev-action {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 1.2px;
+    text-transform: uppercase; font-weight: 700;
+    color: var(--ink);
+  }
+  .commission-event .ev-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--ink-soft); letter-spacing: 0.4px;
+  }
+  .commission-event .ev-detail {
+    font-size: 12px; color: var(--ink-soft); line-height: 1.5;
+    word-break: break-word;
+  }
+  .commission-event .ev-detail strong { color: var(--ink); }
+
+
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     LOGIN GATE
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+        <text x="18" y="24" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="13" fill="#00E5FF" text-anchor="middle" style="filter: drop-shadow(0 0 3px rgba(0,229,255,0.6));">CTS</text>
+      </svg>
+    </div>
+    <div class="login-title">Energy Eye</div>
+    <div class="login-subtitle">◆ Admin Access</div>
+    <form id="loginForm" autocomplete="off">
+      <div class="login-field">
+        <label for="loginEmail">Email</label>
+        <input type="email" id="loginEmail" autocomplete="username" placeholder="you@example.com" autofocus>
+      </div>
+      <div class="login-field">
+        <label for="loginPassword">Password</label>
+        <input type="password" id="loginPassword" autocomplete="current-password" placeholder="••••••••••">
+      </div>
+      <button type="submit" class="login-btn">Unlock Dashboard</button>
+    </form>
+    <div class="login-error" id="loginError">Invalid email or password</div>
+    <div class="login-footer">
+      Authorized personnel only<br>
+      Session auto-locks after 15 minutes idle
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     MAIN VIEW (hidden until login)
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="main-view" id="mainView">
+
+  <header>
+    <div class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+          <text x="18" y="24" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="13" fill="#00E5FF" text-anchor="middle" style="filter: drop-shadow(0 0 3px rgba(0,229,255,0.6));">CTS</text>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <div class="brand-name">Energy Eye <span class="admin-badge">Admin</span></div>
+        <div class="brand-tag">Fleet Operations Console</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <span class="session-info" id="sessionUserEmail" style="opacity:0.7;"></span>
+      <span class="session-info">Session locks in <span class="lock-timer" id="lockTimer">15:00</span></span>
+      <button class="btn" id="exportBtn">↓ Export CSV</button>
+      <button class="btn" id="refreshBtn">↻ Refresh</button>
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme">◐</button>
+      <button class="btn danger" id="logoutBtn">⏻ Lock</button>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════════════
+       VIEW: FLEET (default)
+       ════════════════════════════════════════════════════════════ -->
+  <div class="view-fleet active" id="viewFleet">
+
+  <!-- Tab bar (top-level navigation) -->
+  <div class="tab-bar">
+    <button class="tab active" data-tab="fleet">Fleet <span class="count" id="tabCountFleet">—</span></button>
+    <button class="tab" data-tab="customers">Customers <span class="count" id="tabCountCustomers">—</span></button>
+    <button class="tab" data-tab="sites">Sites <span class="count" id="tabCountSites">—</span></button>
+  </div>
+
+  <!-- Status bar -->
+  <div class="status-bar">
+    <div class="item">
+      <span class="conn-dot" id="connDot"></span>
+      <span class="lbl">API</span><span class="val" id="connStatus">connecting…</span>
+    </div>
+    <div class="item"><span class="lbl">Last refresh</span><span class="val" id="lastRefresh">—</span></div>
+    <div class="item"><span class="lbl">Auto-refresh</span><span class="val">every 60s</span></div>
+    <div class="item"><span class="lbl">API time</span><span class="val" id="apiTime">—</span></div>
+  </div>
+
+  <!-- ───────── TAB: FLEET ───────── -->
+  <div class="tab-content" data-tab-content="fleet">
+
+  <!-- Counter row — fleet overview stats -->
+  <div class="counter-row">
+    <div class="counter">
+      <div class="label">Total Devices</div>
+      <div class="value" id="ctTotal">—</div>
+      <div class="sub" id="ctTotalSub">in fleet</div>
+    </div>
+    <div class="counter good">
+      <div class="label">Online</div>
+      <div class="value" id="ctOnline">—</div>
+      <div class="sub" id="ctOnlineSub">healthy + reporting</div>
+    </div>
+    <div class="counter warn">
+      <div class="label">Warning</div>
+      <div class="value" id="ctWarn">—</div>
+      <div class="sub" id="ctWarnSub">need attention</div>
+    </div>
+    <div class="counter bad">
+      <div class="label">Critical</div>
+      <div class="value" id="ctBad">—</div>
+      <div class="sub" id="ctBadSub">errors / offline</div>
+    </div>
+    <div class="counter info">
+      <div class="label">Sites</div>
+      <div class="value" id="ctSites">—</div>
+      <div class="sub" id="ctSitesSub">unique locations</div>
+    </div>
+    <div class="counter info">
+      <div class="label">Customers</div>
+      <div class="value" id="ctTenants">—</div>
+      <div class="sub" id="ctTenantsSub">partners / tenants</div>
+    </div>
+  </div>
+
+  <!-- Fleet panel -->
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Device Fleet</h2>
+      <div class="meta" id="fleetMeta">—</div>
+    </div>
+    <div class="filter-row">
+      <input class="search-input" id="searchInput" type="text" placeholder="Search device ID, site, customer…">
+      <select class="filter-select" id="filterHealth">
+        <option value="all">All health</option>
+        <option value="healthy">Healthy only</option>
+        <option value="warning">Warnings only</option>
+        <option value="critical">Critical / offline only</option>
+      </select>
+      <select class="filter-select" id="filterPartner">
+        <option value="all">All customers</option>
+      </select>
+      <button class="btn" id="clearFiltersBtn" title="Reset all filters">✕ Clear</button>
+      <span class="filter-result-count" id="resultCount">—</span>
+    </div>
+    <div class="fleet-table-wrap">
+      <table class="fleet-table" id="fleetTable">
+        <thead>
+          <tr>
+            <th class="sortable" data-sort="deviceId">Device</th>
+            <th class="sortable" data-sort="location">Site</th>
+            <th class="sortable" data-sort="tenantName">Customer</th>
+            <th class="sortable" data-sort="battery">Battery</th>
+            <th class="sortable" data-sort="uptime">Uptime</th>
+            <th class="sortable" data-sort="lastSeen">Last Seen</th>
+            <th class="sortable sorted" data-sort="healthState">Health</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="fleetTbody">
+          <tr><td colspan="8" class="empty-state">Loading fleet…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  </div><!-- /tab-content fleet -->
+
+
+  <!-- ───────── TAB: CUSTOMERS ───────── -->
+  <div class="tab-content" data-tab-content="customers" style="display:none">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Customers</h2>
+        <div class="meta" id="customersMeta">—</div>
+      </div>
+      <div class="filter-row">
+        <input class="search-input" id="searchCustomers" type="text" placeholder="Search customer name, partner ID…">
+        <span class="filter-result-count" id="customersCount">—</span>
+      </div>
+      <div class="entity-grid" id="customersGrid">
+        <div class="empty-state">Loading customers…</div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ───────── TAB: SITES ───────── -->
+  <div class="tab-content" data-tab-content="sites" style="display:none">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Sites</h2>
+        <div class="meta" id="sitesMeta">—</div>
+      </div>
+      <div class="filter-row">
+        <input class="search-input" id="searchSites" type="text" placeholder="Search site name, address, customer…">
+        <select class="filter-select" id="filterSitesCustomer">
+          <option value="all">All customers</option>
+        </select>
+        <span class="filter-result-count" id="sitesCount">—</span>
+      </div>
+      <div class="entity-grid" id="sitesGrid">
+        <div class="empty-state">Loading sites…</div>
+      </div>
+    </div>
+  </div>
+
+
+
+  <footer>
+    CTS · City Technical Solutions · Energy Eye Admin v1.0 · For internal authorized use only
+  </footer>
+  </div><!-- /view-fleet -->
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       VIEW: HEALTH REPORT (per-device)
+       ════════════════════════════════════════════════════════════ -->
+  <div class="view-health" id="viewHealth">
+    <button class="btn" id="backToFleetBtn" style="margin-bottom:16px">← Back to Fleet</button>
+
+    <div class="report-head">
+      <div>
+        <div class="report-title" id="hrTitle">Device Health Report</div>
+        <div class="report-sub">
+          <span id="hrSiteName">—</span>
+          <span class="pill" id="hrDeviceId">—</span>
+          <span class="pill" id="hrCustomer">—</span>
+          <span id="hrLastSeen">—</span>
+          <span class="report-status-pill healthy" id="hrStatusPill">HEALTHY</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="report-cards">
+      <!-- Battery & Power -->
+      <div class="report-card">
+        <h3>Battery &amp; Power</h3>
+        <div class="report-row"><span class="k">Voltage</span><span class="v" id="hrBattV">—</span></div>
+        <div class="report-row" style="display:block">
+          <div style="display:flex;justify-content:space-between"><span class="k">Estimated Charge</span><span class="v" id="hrBattPct">—</span></div>
+          <div class="report-bar"><div class="fill" id="hrBattBar" style="width:0%"></div></div>
+        </div>
+        <div class="report-row"><span class="k">Last Reset</span><span class="v" id="hrResetReason" style="text-align:right">—</span></div>
+        <div class="report-row"><span class="k">Uptime</span><span class="v" id="hrUptime">—</span></div>
+      </div>
+
+      <!-- Connectivity -->
+      <div class="report-card">
+        <h3>Connectivity (24h)</h3>
+        <div class="report-row"><span class="k">Hourly Frames</span><span class="v" id="hrFrames">—</span></div>
+        <div class="report-row" style="display:block">
+          <div style="display:flex;justify-content:space-between"><span class="k">Coverage</span><span class="v" id="hrCoverage">—</span></div>
+          <div class="report-bar"><div class="fill" id="hrCoverageBar" style="width:0%"></div></div>
+        </div>
+        <div class="report-row"><span class="k">Consecutive Failures</span><span class="v" id="hrConsFails">—</span></div>
+        <div class="report-row"><span class="k">Last Frame Age</span><span class="v" id="hrFrameAge">—</span></div>
+      </div>
+
+      <!-- Sensor Health -->
+      <div class="report-card">
+        <h3>Sensor Health</h3>
+        <div class="report-row"><span class="k">Unscheduled Recals</span><span class="v" id="hrRecals">—</span></div>
+        <div class="report-row"><span class="k">Zero Buckets (last cycle)</span><span class="v" id="hrZeroLast">—</span></div>
+        <div class="report-row"><span class="k">Zero Buckets (24h total)</span><span class="v" id="hrZero24h">—</span></div>
+        <div class="report-row"><span class="k">Min Contrast</span><span class="v" id="hrMinContrast">—</span></div>
+        <div class="report-row"><span class="k">SAS Token Renewals</span><span class="v" id="hrSasRen">—</span></div>
+      </div>
+
+      <!-- SIM Card — ICCID + IMEI from Energy Eye API; live fields from 1NCE -->
+      <div class="report-card" id="hrSimCard">
+        <h3>SIM Card</h3>
+        <div class="report-row"><span class="k">ICCID</span><span class="v" id="hrSimIccid">—</span></div>
+        <div class="report-row"><span class="k">IMEI</span><span class="v" id="hrSimImei">—</span></div>
+        <div class="report-row"><span class="k">Carrier</span><span class="v" id="hrSimCarrier">—</span></div>
+        <div class="report-row"><span class="k">Network</span><span class="v" id="hrSimNetwork">—</span></div>
+        <div class="report-row"><span class="k">Status</span><span class="v" id="hrSimStatus">—</span></div>
+        <!-- 1NCE live fields — hidden until 1NCE fetch succeeds -->
+        <div class="report-row" id="hrSim1nceStatusRow" style="display:none"><span class="k">SIM account</span><span class="v" id="hrSim1nceStatus">—</span></div>
+        <div class="report-row" id="hrSimDataRow" style="display:none"><span class="k">Data used</span><span class="v" id="hrSimData">—</span></div>
+        <div class="report-row" id="hrSimDataRemRow" style="display:none"><span class="k">Remaining</span><span class="v" id="hrSimDataRem">—</span></div>
+        <div class="report-row" id="hrSimLastRow" style="display:none"><span class="k">Last activity</span><span class="v" id="hrSimLast">—</span></div>
+        <div class="report-row" id="hrSimIpRow" style="display:none"><span class="k">IP address</span><span class="v" id="hrSimIp">—</span></div>
+        <div id="hrSim1nceNote" style="margin-top:10px;font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--ink-soft);letter-spacing:0.3px;display:none"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Recent Transmissions (last 24h)</h2>
+        <div class="meta" id="hrTxMeta">—</div>
+      </div>
+      <div class="tx-table-wrap">
+        <table class="tx-table" id="hrTxTable">
+          <thead>
+            <tr>
+              <th class="left">Time (UTC / local)</th>
+              <th>Total</th>
+              <th class="left" style="min-width:520px">5-min Buckets (kWh)</th>
+              <th>Batt mV</th>
+              <th>Fail</th>
+              <th>Recal</th>
+              <th>Zeros</th>
+              <th class="left">Reset</th>
+            </tr>
+          </thead>
+          <tbody id="hrTxBody">
+            <tr><td colspan="8" class="empty-state">Loading transmissions…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      CTS · Energy Eye Admin · Device Health Report
+    </footer>
+  </div><!-- /view-health -->
+
+
+  <!-- ════════════════════════════════════════════════════════════
+       VIEW: EMBEDDED CUSTOMER DASHBOARD
+       Loads energy_dashboard.html in an iframe so admin can see the
+       full customer experience without leaving the admin tool.
+       ════════════════════════════════════════════════════════════ -->
+  <div class="view-customer" id="viewCustomer">
+    <div class="customer-toolbar">
+      <button class="btn" id="backFromCustomerBtn">← Back to Fleet</button>
+      <span class="info" id="customerViewInfo">—</span>
+      <button class="btn" id="openCustomerNewTabBtn">↗ Open in New Tab</button>
+    </div>
+    <iframe class="customer-frame" id="customerFrame" title="Customer Energy Dashboard"></iframe>
+    <footer>
+      CTS · Energy Eye Admin · Embedded Customer View
+    </footer>
+  </div><!-- /view-customer -->
+</div>
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     EXPORT MODAL
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="modal-bg" id="exportModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Export Telemetry CSV</h3>
+      <button class="modal-close" id="exportClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Device</label>
+        <select id="exDevice">
+          <option value="">— select device —</option>
+        </select>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>From (UTC date)</label>
+          <input type="date" id="exFrom">
+        </div>
+        <div class="field">
+          <label>To (UTC date, exclusive)</label>
+          <input type="date" id="exTo">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Resolution</label>
+          <select id="exResolution">
+            <option value="5min">5 min (raw)</option>
+            <option value="15min">15 min</option>
+            <option value="1hour">1 hour</option>
+            <option value="1day">1 day</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Columns</label>
+          <select id="exColumns">
+            <option value="standard">Standard (kWh, kW, pulses, battery)</option>
+            <option value="diagnostic">+ Diagnostic fields</option>
+            <option value="all">All available fields</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-status" id="exStatus"></div>
+    <div class="modal-foot">
+      <button class="btn" id="exCancelBtn">Cancel</button>
+      <button class="btn primary" id="exDownloadBtn">↓ Download CSV</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     COMMISSIONING HISTORY MODAL
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="modal-bg" id="commissionModal">
+  <div class="modal commission-modal">
+    <div class="modal-head">
+      <h3>Commissioning History</h3>
+      <button class="modal-close" id="commissionClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:14px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--ink-soft);letter-spacing:0.3px;line-height:1.6">
+        <div><span style="color:var(--ink-soft)">Device:</span> <span style="color:var(--ink);font-weight:600" id="cmDeviceId">—</span></div>
+        <div><span style="color:var(--ink-soft)">Site:</span> <span style="color:var(--ink);font-weight:600" id="cmSite">—</span></div>
+        <div><span style="color:var(--ink-soft)">Customer:</span> <span style="color:var(--ink);font-weight:600" id="cmCustomer">—</span></div>
+      </div>
+      <ul class="commission-timeline" id="commissionTimeline">
+        <li class="empty-state">Loading commissioning events…</li>
+      </ul>
+    </div>
+    <div class="modal-status" id="cmStatus"></div>
+    <div class="modal-foot">
+      <button class="btn" id="cmCancelBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="toast" id="toast"></div>
+
+
+<script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.11.0/firebase-auth-compat.js"></script>
+<script src="config.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   CTS Energy Eye Admin Dashboard
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ──────────────────────────────────────────────────────────────────────
+   CONFIG — non-secret settings live here. Real credentials come from
+   config.js (window.CTS_ADMIN_SECRETS / window.CTS_FIREBASE_CONFIG), which
+   must sit in the same folder and is never committed to git.
+   ────────────────────────────────────────────────────────────────────── */
+const _secrets = window.CTS_ADMIN_SECRETS;
+const _fbConfig = window.CTS_FIREBASE_CONFIG;
+function _fatalStartupError(title, message) {
+  document.body.innerHTML =
+    '<div style="padding:48px;font-family:monospace;color:#f0ece3;background:#0e1014;min-height:100vh;box-sizing:border-box;">' +
+    '<h2 style="color:#ff5b2e;">' + title + '</h2>' +
+    '<p>' + message + '</p></div>';
+  throw new Error(title);
+}
+if (!_secrets || !_fbConfig) {
+  _fatalStartupError(
+    'Missing config.js',
+    'This dashboard needs <code>config.js</code> in the same folder to run — it holds the ' +
+    'API keys and Firebase config, and is intentionally kept out of this file.' +
+    '<br><br>Copy <code>config.js</code> next to <code>admin_dashboard.html</code>, then reload this page.'
+  );
+}
+if (typeof firebase === 'undefined') {
+  _fatalStartupError(
+    'Firebase SDK failed to load',
+    'This dashboard loads the Firebase Authentication SDK from Google\'s CDN ' +
+    '(gstatic.com) — it looks like that didn\'t load. Check your internet connection ' +
+    'and reload. If this keeps happening, the CDN URL in the file may need updating.'
+  );
+}
+
+const CONFIG = {
+  // Emergency reset via URL: ?reset=<token from config.js>
+  RESET_TOKEN: _secrets.RESET_TOKEN,
+
+  // Auto-lock after this many minutes of inactivity
+  IDLE_LOCK_MINUTES: 15,
+
+  // API base URL — direct Azure Function. This works fine under a file://
+  // origin for /platform/*, /status, and /time (confirmed working earlier).
+  // Only the /data endpoint is CORS-blocked directly — see API_BASE_DATA_PROXY.
+  API_BASE: 'https://energy-eye-functions-prod-7g42tsfywv4ro.azurewebsites.net',
+
+  // The /data endpoint specifically lacks CORS headers on the direct Azure
+  // URL. This Cloudflare Worker proxy (already used by the customer
+  // dashboard for exactly this reason) strips the Host header and forwards
+  // only X-API-Key/Authorization/Content-Type, which fixes it. Used only
+  // by apiDeviceData() — every other endpoint stays on the direct URL above.
+  API_BASE_DATA_PROXY: 'https://energy.energyintervention.workers.dev',
+
+  // Keys from Energy Eye API Guide. CORS must allow this file's origin.
+  ADMIN_KEY: _secrets.ADMIN_KEY,
+  PLATFORM_KEY: _secrets.PLATFORM_KEY,
+  PARTNER_KEYS: _secrets.PARTNER_KEYS,
+
+  // Fleet auto-refresh interval (ms)
+  REFRESH_INTERVAL_MS: 60000,
+
+  // 1NCE Management API — used for live SIM data in the health report.
+  ONCE_USER: _secrets.ONCE_USER,
+  ONCE_PASS: _secrets.ONCE_PASS,
+  ONCE_TOKEN_URL: 'https://api.1nce.com/management-api/oauth/token',
+  ONCE_API_BASE:  'https://api.1nce.com/management-api/v1',
+
+  // URL of the customer dashboard (where drill-through goes). Can be relative
+  // (same folder/origin = shares localStorage with this file) or absolute.
+  CUSTOMER_DASHBOARD_URL: 'energy_dashboard.html',
+
+  // localStorage key the customer dashboard uses for its device config.
+  // KEEP IN SYNC with energy_dashboard.html's LS_KEY constant.
+  CUSTOMER_LS_KEY: 'ee_dashboard_cfg_v2'
+};
+
+// Firebase — used for Authentication (email/password) only. Same
+// cts-production project as everything else CTS runs on Firebase; this
+// dashboard doesn't touch that project's existing Firestore data.
+firebase.initializeApp(_fbConfig);
+const auth = firebase.auth();
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   STATE
+   ────────────────────────────────────────────────────────────────────── */
+const state = {
+  unlocked: false,
+  devices: [],          // raw devices from API
+  filtered: [],         // after search + filter
+  sortKey: 'healthState',
+  sortAsc: true,
+  refreshTimer: null,
+  idleTimer: null,
+  idleSecondsLeft: CONFIG.IDLE_LOCK_MINUTES * 60,
+  countdownInterval: null,
+  currentView: 'fleet',  // 'fleet' | 'health' | 'customer' — used to pause background fleet polling
+  currentUserEmail: null // set on Firebase sign-in, cleared on sign-out
+};
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   UTILITY HELPERS
+   ────────────────────────────────────────────────────────────────────── */
+function $(id) { return document.getElementById(id); }
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg, kind) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (kind ? ' ' + kind : '');
+  setTimeout(() => el.className = 'toast', 3200);
+}
+
+// Compact duration formatter: 92500 → "1m", 5400000 → "1h 30m", 86400000 → "1d"
+function fmtUptime(ms) {
+  if (!isFinite(ms) || ms < 0) return '—';
+  const sec = Math.floor(ms / 1000);
+  const days = Math.floor(sec / 86400);
+  const hours = Math.floor((sec % 86400) / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  if (days >= 1) return hours > 0 ? days + 'd ' + hours + 'h' : days + 'd';
+  if (hours >= 1) return mins > 0 ? hours + 'h ' + mins + 'm' : hours + 'h';
+  if (mins >= 1) return mins + 'm';
+  return '<1m';
+}
+
+// "5 min ago", "2h ago", "3d ago"
+function fmtAgo(iso) {
+  if (!iso) return '—';
+  const t = new Date(iso).getTime();
+  if (isNaN(t)) return '—';
+  const diff = Date.now() - t;
+  if (diff < 60000) return Math.max(0, Math.floor(diff/1000)) + 's ago';
+  if (diff < 3600000) return Math.floor(diff/60000) + 'm ago';
+  if (diff < 86400000) return Math.floor(diff/3600000) + 'h ago';
+  return Math.floor(diff/86400000) + 'd ago';
+}
+
+function fmtDateUtc(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  const y = d.getUTCFullYear();
+  const mo = String(d.getUTCMonth()+1).padStart(2,'0');
+  const da = String(d.getUTCDate()).padStart(2,'0');
+  const h = String(d.getUTCHours()).padStart(2,'0');
+  const mi = String(d.getUTCMinutes()).padStart(2,'0');
+  return `${y}-${mo}-${da} ${h}:${mi}Z`;
+}
+
+function isoDate(d) {
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth()+1).padStart(2,'0');
+  const da = String(d.getUTCDate()).padStart(2,'0');
+  return `${y}-${m}-${da}`;
+}
+
+// Battery: 3.20V=100%, 2.80V=50%, 2.40V=0%
+function batteryPct(mv) {
+  if (!isFinite(mv) || mv <= 0) return 0;
+  const v = mv / 1000;
+  if (v >= 3.20) return 100;
+  if (v >= 3.00) return Math.round(75 + (v - 3.00) * (25 / 0.20));
+  if (v >= 2.80) return Math.round(50 + (v - 2.80) * (25 / 0.20));
+  if (v >= 2.60) return Math.round(25 + (v - 2.60) * (25 / 0.20));
+  if (v >= 2.40) return Math.round(0 + (v - 2.40) * (25 / 0.20));
+  return 0;
+}
+function batteryClass(pct) {
+  if (pct >= 50) return 'good';
+  if (pct >= 25) return 'warn';
+  return 'bad';
+}
+
+// Health state normalization — backend may use different strings; map them.
+function normalizeHealth(state) {
+  if (!state) return 'unknown';
+  const s = String(state).toLowerCase();
+  if (s.includes('healthy') || s.includes('ok')) return 'healthy';
+  if (s.includes('warn')) return 'warning';
+  if (s.includes('crit') || s.includes('error') || s.includes('fail') || s.includes('offline')) return 'critical';
+  return 'unknown';
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   AUTH / LOGIN GATE — Firebase Authentication (email/password).
+   Accounts are managed in the Firebase console (Authentication > Users) —
+   this file has no password of its own anymore.
+   ────────────────────────────────────────────────────────────────────── */
+
+// Emergency reset via URL: ?reset=<token from config.js>
+// Forces a sign-out if a session is ever stuck — this does NOT bypass
+// login. You still need a real Firebase account to get back in afterward.
+(function handleResetUrl() {
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('reset') === CONFIG.RESET_TOKEN) {
+    window.history.replaceState({}, '', window.location.pathname);
+    auth.signOut().then(() => toast('Session reset', 'success'));
+  }
+})();
+
+function showUnlockedUI(user) {
+  state.unlocked = true;
+  state.currentUserEmail = user.email;
+  $('sessionUserEmail').textContent = user.email;
+  $('loginScreen').style.display = 'none';
+  $('mainView').classList.add('unlocked');
+  startIdleLock();
+  bootMainView();
+}
+
+function showLoginScreen() {
+  state.unlocked = false;
+  state.currentUserEmail = null;
+  $('sessionUserEmail').textContent = '';
+  if (state.refreshTimer) { clearInterval(state.refreshTimer); state.refreshTimer = null; }
+  if (state.idleTimer) { clearTimeout(state.idleTimer); state.idleTimer = null; }
+  if (state.countdownInterval) { clearInterval(state.countdownInterval); state.countdownInterval = null; }
+  $('mainView').classList.remove('unlocked');
+  $('loginScreen').style.display = 'flex';
+  $('loginPassword').value = '';
+  $('loginEmail').focus();
+}
+
+// Kept as "lock" since other code (idle timer, etc.) already calls this
+// name — it now just signs out of Firebase. showLoginScreen() runs via the
+// onAuthStateChanged listener below, not from here directly, so sign-out
+// triggered from any source (this button, idle timeout, another tab) all
+// converge on the same place.
+function lock() {
+  auth.signOut();
+}
+
+function firebaseAuthErrorMessage(err) {
+  switch (err && err.code) {
+    case 'auth/invalid-email': return 'That doesn\'t look like a valid email.';
+    case 'auth/user-disabled': return 'This account has been disabled.';
+    case 'auth/user-not-found':
+    case 'auth/wrong-password':
+    case 'auth/invalid-credential':
+      return 'Invalid email or password.';
+    case 'auth/too-many-requests': return 'Too many attempts — try again later.';
+    case 'auth/network-request-failed': return 'Network error — check your connection.';
+    default: return 'Sign-in failed: ' + (err && err.message ? err.message : 'unknown error');
+  }
+}
+
+$('loginForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const email = $('loginEmail').value.trim();
+  const password = $('loginPassword').value;
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  const originalLabel = submitBtn.textContent;
+  $('loginError').classList.remove('show');
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Signing in…';
+  auth.signInWithEmailAndPassword(email, password)
+    .catch(err => {
+      $('loginError').textContent = firebaseAuthErrorMessage(err);
+      $('loginError').classList.add('show');
+      $('loginPassword').value = '';
+      $('loginPassword').focus();
+    })
+    .finally(() => {
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalLabel;
+    });
+});
+
+$('logoutBtn').addEventListener('click', lock);
+
+// Single source of truth for unlocked/locked UI — fires immediately on
+// load with Firebase's own cached auth state (it persists login across
+// reloads on its own; no separate sessionStorage check needed anymore).
+auth.onAuthStateChanged((user) => {
+  if (user) showUnlockedUI(user);
+  else showLoginScreen();
+});
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   IDLE-LOCK TIMER
+   ────────────────────────────────────────────────────────────────────── */
+function startIdleLock() {
+  resetIdleTimer();
+  // Reset on any user activity
+  ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(evt => {
+    document.addEventListener(evt, resetIdleTimer, { passive: true });
+  });
+  // Countdown display
+  if (state.countdownInterval) clearInterval(state.countdownInterval);
+  state.countdownInterval = setInterval(() => {
+    state.idleSecondsLeft--;
+    const mm = Math.max(0, Math.floor(state.idleSecondsLeft / 60));
+    const ss = Math.max(0, state.idleSecondsLeft % 60);
+    $('lockTimer').textContent = String(mm).padStart(2,'0') + ':' + String(ss).padStart(2,'0');
+    if (state.idleSecondsLeft <= 0) {
+      lock();
+      toast('Session locked (idle timeout)', 'error');
+    }
+  }, 1000);
+}
+
+function resetIdleTimer() {
+  state.idleSecondsLeft = CONFIG.IDLE_LOCK_MINUTES * 60;
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   API CLIENT
+   ────────────────────────────────────────────────────────────────────── */
+
+// GET /api/v1/time — auth-free heartbeat
+async function apiTime() {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/time');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const txt = await r.text();
+  return Number(txt.trim());
+}
+
+// GET /api/v1/platform/overview — counts (admin key)
+async function apiOverview() {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/platform/overview', {
+    headers: { 'X-Admin-Key': CONFIG.PLATFORM_KEY }
+  });
+  if (!r.ok) throw new Error('Overview HTTP ' + r.status);
+  return await r.json();
+}
+
+// GET /api/v1/platform/devices — list (admin key)
+async function apiDevices() {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/platform/devices', {
+    headers: { 'X-Admin-Key': CONFIG.PLATFORM_KEY }
+  });
+  if (!r.ok) throw new Error('Devices HTTP ' + r.status);
+  return await r.json();
+}
+
+// GET /api/v1/devices/{id}/status — single device status (partner key)
+async function apiDeviceStatus(deviceId, partnerKey) {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/devices/' + encodeURIComponent(deviceId) + '/status', {
+    headers: { 'X-API-Key': partnerKey }
+  });
+  if (!r.ok) {
+    let body = '';
+    try { body = (await r.text()).slice(0, 200); } catch {}
+    const err = new Error('Status HTTP ' + r.status + (body ? ': ' + body : ''));
+    err.status = r.status;
+    throw err;
+  }
+  return await r.json();
+}
+
+// Try each partner key in turn — useful when the tenant→partner mapping isn't known.
+async function apiDeviceStatusAuto(deviceId) {
+  for (const key of Object.values(CONFIG.PARTNER_KEYS)) {
+    try { return await apiDeviceStatus(deviceId, key); }
+    catch (e) {
+      if (e && e.status === 429) throw e; // rate-limited — retrying with another key won't help
+      /* 403 wrong-partner — try next key */
+    }
+  }
+  return null;
+}
+
+// Shared tenant → region classifier. Single source of truth so partner-key
+// selection and UTC-offset display can never disagree with each other.
+// Uses word-boundary matching (\b) instead of bare .includes() so names like
+// "CTS AU" or "SG Team" match reliably regardless of surrounding spacing —
+// a plain .includes(' au ') would miss "CTS AU" (no trailing space).
+function detectTenantRegion(tenantName) {
+  const t = (tenantName || '').toLowerCase();
+  if (t.includes('city fm') || t.includes('singapore') || /\bsg\b/.test(t)) return 'sg';
+  if (t.includes('stuart') || t.includes('australia') || /\bau\b/.test(t)) return 'au';
+  return null; // unknown — caller decides the fallback
+}
+
+// Map a tenantName to its likely partner key (faster than auto-detect).
+// Falls back to null if unknown — caller can use apiDeviceStatusAuto then.
+function tenantToKey(tenantName) {
+  const region = detectTenantRegion(tenantName);
+  if (region === 'sg') return CONFIG.PARTNER_KEYS.sg;
+  if (region === 'au') return CONFIG.PARTNER_KEYS.au;
+  return null;
+}
+
+// Map a tenantName to its likely UTC offset for display. AU = +10, SG = +08.
+function tenantToOffset(tenantName) {
+  return detectTenantRegion(tenantName) === 'au' ? '+10:00' : '+08:00';
+}
+
+// Drill-through: write a device entry into the customer dashboard's shared
+// localStorage, then either embed the customer dashboard inline (admin view)
+// or open in a new tab. Same-origin hosting required for localStorage sharing.
+function prepCustomerLs(deviceId) {
+  const d = state.devices.find(x => x.deviceId === deviceId);
+  if (!d) { toast('Device not found in fleet', 'error'); return null; }
+
+  let cfg;
+  try {
+    cfg = JSON.parse(localStorage.getItem(CONFIG.CUSTOMER_LS_KEY) || '{}');
+  } catch { cfg = {}; }
+  if (!cfg.devices || !Array.isArray(cfg.devices)) cfg.devices = [];
+
+  let entry = cfg.devices.find(x => x.deviceId === deviceId);
+  const key = tenantToKey(d.tenantName) || CONFIG.PARTNER_KEYS.sg;
+  const offset = tenantToOffset(d.tenantName);
+
+  if (!entry) {
+    entry = {
+      id: 'd' + Math.random().toString(36).slice(2, 9),
+      name: d.siteName || d.deviceId,
+      deviceId: deviceId,
+      key: key,
+      dataUrl: CONFIG.API_BASE + '/api/v1/devices/{deviceId}/data',
+      statusUrl: CONFIG.API_BASE + '/api/v1/devices/{deviceId}/status',
+      utcOffset: offset,
+      resolution: '5min',
+      from: '2026-01-01T16:00:00Z',
+      to: '2028-12-31T16:00:00Z',
+      peakStart: '08:00',
+      peakEnd: '22:00',
+      peakDays: [1, 2, 3, 4, 5]
+    };
+    cfg.devices.push(entry);
+  } else {
+    entry.key = key;
+    entry.utcOffset = entry.utcOffset || offset;
+    if (!entry.name || entry.name === entry.deviceId) entry.name = d.siteName || entry.name;
+  }
+  cfg.activeId = entry.id;
+
+  try {
+    localStorage.setItem(CONFIG.CUSTOMER_LS_KEY, JSON.stringify(cfg));
+  } catch (e) {
+    toast('Could not write to localStorage: ' + e.message, 'error');
+    return null;
+  }
+
+  return d;
+}
+
+// Embed customer dashboard inline (default action from row button)
+function openCustomerDashboard(deviceId) {
+  const d = prepCustomerLs(deviceId);
+  if (!d) return;
+  // Update the toolbar info line
+  const info = (d.siteName || d.deviceId) + ' · ' + deviceId + ' · ' + (d.tenantName || 'unassigned');
+  $('customerViewInfo').textContent = info;
+  // Force iframe to reload (cache-bust) so customer dashboard re-reads localStorage
+  const url = CONFIG.CUSTOMER_DASHBOARD_URL + (CONFIG.CUSTOMER_DASHBOARD_URL.includes('?') ? '&' : '?') + 't=' + Date.now();
+  $('customerFrame').src = url;
+  showCustomerView();
+}
+
+// Pop out customer dashboard to a new tab (from toolbar "Open in New Tab" button)
+function openCustomerDashboardNewTab() {
+  window.open(CONFIG.CUSTOMER_DASHBOARD_URL, '_blank');
+}
+
+// GET /api/v1/devices/{id}/data — telemetry (partner key)
+// Routed through the Cloudflare proxy (API_BASE_DATA_PROXY), not the direct
+// Azure URL — see the CONFIG comment above for why.
+async function apiDeviceData(deviceId, partnerKey, fromIso, toIso, resolution) {
+  const u = new URL(CONFIG.API_BASE_DATA_PROXY + '/api/v1/devices/' + encodeURIComponent(deviceId) + '/data');
+  if (fromIso) u.searchParams.set('from', fromIso);
+  if (toIso)   u.searchParams.set('to', toIso);
+  if (resolution) u.searchParams.set('resolution', resolution);
+  const r = await fetch(u.toString(), { headers: { 'X-API-Key': partnerKey } });
+  if (!r.ok) {
+    let body = '';
+    try { body = (await r.text()).slice(0, 200); } catch {}
+    const err = new Error('Data HTTP ' + r.status + (body ? ': ' + body : ''));
+    err.status = r.status;
+    throw err;
+  }
+  return await r.json();
+}
+
+// GET /api/v1/platform/tenants — list customers (admin key)
+async function apiTenants() {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/platform/tenants', {
+    headers: { 'X-Admin-Key': CONFIG.PLATFORM_KEY }
+  });
+  if (!r.ok) throw new Error('Tenants HTTP ' + r.status);
+  return await r.json();
+}
+
+// GET /api/v1/platform/sites — list sites (admin key)
+async function apiSites() {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/platform/sites', {
+    headers: { 'X-Admin-Key': CONFIG.PLATFORM_KEY }
+  });
+  if (!r.ok) throw new Error('Sites HTTP ' + r.status);
+  return await r.json();
+}
+
+// GET /api/v1/platform/commissioning/{id} — install history per device
+async function apiCommissioning(deviceId) {
+  const r = await fetch(CONFIG.API_BASE + '/api/v1/platform/commissioning/' + encodeURIComponent(deviceId), {
+    headers: { 'X-Admin-Key': CONFIG.PLATFORM_KEY }
+  });
+  if (!r.ok) throw new Error('Commissioning HTTP ' + r.status);
+  return await r.json();
+}
+
+// Extract a list from various API wrapper shapes
+function extractList(resp, ...keys) {
+  if (Array.isArray(resp)) return resp;
+  for (const k of keys) {
+    if (Array.isArray(resp?.[k])) return resp[k];
+  }
+  // Common fallbacks
+  for (const k of ['data', 'items', 'results']) {
+    if (Array.isArray(resp?.[k])) return resp[k];
+  }
+  return [];
+}
+
+/* ──────────────────────────────────────────────────────────────────────
+   1NCE MANAGEMENT API
+   Token is cached in memory for 55 minutes (expires at 60).
+   ────────────────────────────────────────────────────────────────────── */
+const _1nce = { token: null, expiresAt: 0 };
+
+async function onceGetToken() {
+  if (_1nce.token && Date.now() < _1nce.expiresAt) return _1nce.token;
+  const creds = btoa(CONFIG.ONCE_USER + ':' + CONFIG.ONCE_PASS);
+  const r = await fetch(CONFIG.ONCE_TOKEN_URL, {
+    method: 'POST',
+    headers: {
+      'Authorization': 'Basic ' + creds,
+      'Content-Type': 'application/x-www-form-urlencoded'
+    },
+    body: 'grant_type=client_credentials'
+  });
+  if (!r.ok) throw new Error('1NCE auth failed: HTTP ' + r.status);
+  const j = await r.json();
+  _1nce.token = j.access_token;
+  _1nce.expiresAt = Date.now() + 55 * 60 * 1000;
+  return _1nce.token;
+}
+
+// GET /management-api/v1/sims — list all SIMs (cached for session)
+// This is the real fix: API doesn't return ICCID, so we fetch all SIMs
+// from 1NCE and match the one whose IMEI matches the device IMEI.
+const _1nceSimCache = { sims: null, fetchedAt: 0 };
+
+async function onceGetAllSims() {
+  const CACHE_MS = 5 * 60 * 1000; // 5 min cache
+  if (_1nceSimCache.sims && Date.now() - _1nceSimCache.fetchedAt < CACHE_MS) {
+    return _1nceSimCache.sims;
+  }
+  const token = await onceGetToken();
+  const r = await fetch(CONFIG.ONCE_API_BASE + '/sims', {
+    headers: { 'Authorization': 'Bearer ' + token }
+  });
+  if (!r.ok) throw new Error('1NCE SIM list failed: HTTP ' + r.status);
+  const j = await r.json();
+  const list = Array.isArray(j) ? j : (j.sims || j.data || j.items || []);
+  _1nceSimCache.sims = list;
+  _1nceSimCache.fetchedAt = Date.now();
+  return list;
+}
+
+// Find the SIM that matches a given IMEI from the full SIM list
+async function onceFindSimByImei(imei) {
+  if (!imei) return null;
+  const clean = String(imei).replace(/\D/g, '');
+  const sims = await onceGetAllSims();
+  return sims.find(s => {
+    const simImei = String(s.imei || s.msisdn || s.device_imei || '').replace(/\D/g, '');
+    return simImei && simImei === clean;
+  }) || null;
+}
+
+// GET /management-api/v1/sims/{iccid} — full SIM record by ICCID
+async function onceGetSim(iccid) {
+  const token = await onceGetToken();
+  const r = await fetch(CONFIG.ONCE_API_BASE + '/sims/' + encodeURIComponent(iccid), {
+    headers: { 'Authorization': 'Bearer ' + token }
+  });
+  if (!r.ok) throw new Error('1NCE SIM fetch failed: HTTP ' + r.status);
+  return await r.json();
+}
+
+// GET /management-api/v1/sims/{iccid}/quota/data — data usage
+async function onceGetSimQuota(iccid) {
+  const token = await onceGetToken();
+  const r = await fetch(CONFIG.ONCE_API_BASE + '/sims/' + encodeURIComponent(iccid) + '/quota/data', {
+    headers: { 'Authorization': 'Bearer ' + token }
+  });
+  if (!r.ok) throw new Error('1NCE quota fetch failed: HTTP ' + r.status);
+  return await r.json();
+}
+
+// Format bytes → human readable
+function fmtBytes(b) {
+  if (b == null || !isFinite(b)) return '—';
+  if (b < 1024) return b + ' B';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + ' KB';
+  return (b / (1024 * 1024)).toFixed(2) + ' MB';
+}
+
+// Try each partner key in turn until one works (when partner is ambiguous)
+async function apiDeviceDataAuto(deviceId, fromIso, toIso, resolution) {
+  const keys = Object.values(CONFIG.PARTNER_KEYS);
+  let lastErr = null;
+  for (const key of keys) {
+    try {
+      return await apiDeviceData(deviceId, key, fromIso, toIso, resolution);
+    } catch (e) {
+      lastErr = e;
+      // 403 = wrong partner, try next
+    }
+  }
+  throw lastErr || new Error('No partner key worked');
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   FLEET LOAD + RENDER
+   ────────────────────────────────────────────────────────────────────── */
+function setConn(level, text) {
+  $('connDot').className = 'conn-dot ' + level;
+  $('connStatus').textContent = text;
+}
+
+// Run async tasks with a concurrency cap instead of firing all at once —
+// unbounded parallel /status calls across a whole fleet (potentially
+// doubled per-device by the key-retry fallback) is what was tripping the
+// API's 429 rate limit. 6 is a conservative starting guess, not a number
+// confirmed against the API's actual limit — tune if 429s persist or if
+// refresh feels too slow.
+async function mapWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let idx = 0;
+  async function runner() {
+    while (idx < items.length) {
+      const i = idx++;
+      try { results[i] = { status: 'fulfilled', value: await worker(items[i], i) }; }
+      catch (e) { results[i] = { status: 'rejected', reason: e }; }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
+  return results;
+}
+
+async function loadFleet() {
+  setConn('warn', 'fetching…');
+  try {
+    // Phase 1: registry + overview + heartbeat in parallel
+    const [time, overview, devices] = await Promise.all([
+      apiTime().catch(() => null),
+      apiOverview().catch(() => null),
+      apiDevices()
+    ]);
+
+    // Normalize device list — API may return array directly or wrapped
+    let deviceList = [];
+    if (Array.isArray(devices)) deviceList = devices;
+    else if (Array.isArray(devices?.devices)) deviceList = devices.devices;
+    else if (Array.isArray(devices?.data)) deviceList = devices.data;
+    else if (Array.isArray(devices?.items)) deviceList = devices.items;
+
+    // First render with registry-only data (fast paint)
+    state.devices = deviceList;
+    renderCounters(overview, deviceList);
+    populatePartnerFilter(deviceList);
+    populateExportDevices(deviceList);
+    applyFilter();
+    setConn('warn', 'enriching ' + deviceList.length + ' devices…');
+
+    // Phase 2: enrich each device with /status data — concurrency-capped
+    // (was unbounded parallel, which is what triggered the 429s) — for
+    // battery, health, uptime
+    const enrichResults = await mapWithConcurrency(deviceList, 6, (d) => {
+      const preferred = tenantToKey(d.tenantName);
+      if (preferred) return apiDeviceStatus(d.deviceId, preferred).catch(err => {
+        if (err && err.status === 429) throw err; // rate-limited — a second key won't fix that
+        return apiDeviceStatusAuto(d.deviceId);
+      });
+      return apiDeviceStatusAuto(d.deviceId);
+    });
+
+    // Merge status fields onto each device record
+    deviceList = deviceList.map((d, i) => {
+      const r = enrichResults[i];
+      if (r.status === 'fulfilled' && r.value) {
+        return Object.assign({}, d, {
+          batteryMillivolts: r.value.batteryMillivolts,
+          batteryLevel: r.value.batteryLevel,
+          lastSeen: r.value.lastSeen,
+          lastHelloAt: r.value.lastHelloAt,
+          lastHelloResetReason: r.value.lastHelloResetReason,
+          healthState: r.value.healthState,
+          healthReason: r.value.healthReason,
+          imei: r.value.imei || d.imei,
+          partnerId: r.value.partnerId || d.partnerId,
+          isCommissioned: r.value.isCommissioned,
+          resetReason: r.value.resetReason,
+          hasData: r.value.hasData,
+          // Location fields — prefer /status, keep platform/devices value as fallback.
+          // Use explicit checks so empty string from /status doesn't clobber good data.
+          location:    (r.value.location    && String(r.value.location).trim())    || d.location    || '',
+          siteAddress: (r.value.siteAddress && String(r.value.siteAddress).trim()) ||
+                       (r.value.address     && String(r.value.address).trim())     || d.siteAddress || '',
+          siteName:    (r.value.siteName    && String(r.value.siteName).trim())    ||
+                       (r.value.name        && String(r.value.name).trim())        || d.siteName    || '',
+        });
+      }
+      return d;
+    });
+
+    state.devices = deviceList;
+    renderCounters(overview, deviceList);
+    populatePartnerFilter(deviceList);
+    populateExportDevices(deviceList);
+    applyFilter();
+
+    const enrichedCount = enrichResults.filter(r => r.status === 'fulfilled' && r.value).length;
+    setConn('good', 'connected · ' + deviceList.length + ' devices · ' + enrichedCount + ' enriched');
+    $('lastRefresh').textContent = new Date().toLocaleTimeString();
+    if (time != null) $('apiTime').textContent = new Date(time * 1000).toLocaleTimeString();
+  } catch (err) {
+    console.error(err);
+    setConn('bad', 'error: ' + err.message);
+    toast('Fleet load failed: ' + err.message, 'error');
+    $('fleetTbody').innerHTML = '<tr><td colspan="8" class="empty-state">⚠ Fleet load failed: ' + escapeHtml(err.message) + '<br><br>Check CORS, API keys, and network. See browser DevTools console for details.</td></tr>';
+  }
+}
+
+function renderCounters(overview, devices) {
+  // Prefer overview API numbers if present, else derive from devices
+  let total = devices.length;
+  let online = 0, warning = 0, critical = 0;
+  const sites = new Set(), tenants = new Set();
+
+  for (const d of devices) {
+    // For health, prefer post-enrichment healthState; fall back to registry status
+    const h = d.healthState ? normalizeHealth(d.healthState)
+            : (d.status === 'installed' ? 'healthy' : 'unknown');
+    if (h === 'healthy') online++;
+    else if (h === 'warning') warning++;
+    else if (h === 'critical') critical++;
+    if (d.siteName) sites.add(d.siteName);
+    else if (d.siteAddress) sites.add(d.siteAddress);
+    if (d.tenantName) tenants.add(d.tenantName);
+  }
+
+  if (overview) {
+    total = overview.totalDevices ?? overview.deviceCount ?? overview.devices ?? total;
+  }
+
+  $('ctTotal').textContent = total;
+  $('tabCountFleet').textContent = total;
+  $('ctOnline').textContent = online;
+  $('ctWarn').textContent = warning;
+  $('ctBad').textContent = critical;
+  $('ctSites').textContent = overview?.siteCount ?? overview?.sites ?? sites.size;
+  $('ctTenants').textContent = overview?.tenantCount ?? overview?.customers ?? tenants.size;
+}
+
+function populatePartnerFilter(devices) {
+  const sel = $('filterPartner');
+  const tenants = new Set();
+  for (const d of devices) if (d.tenantName) tenants.add(d.tenantName);
+  // Preserve current selection if possible
+  const current = sel.value;
+  sel.innerHTML = '<option value="all">All customers</option>' +
+    Array.from(tenants).sort().map(t =>
+      `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`
+    ).join('');
+  if (current && Array.from(sel.options).some(o => o.value === current)) sel.value = current;
+}
+
+function populateExportDevices(devices) {
+  const sel = $('exDevice');
+  sel.innerHTML = '<option value="">— select device —</option>' +
+    devices.map(d => {
+      const site = d.siteName || d.siteAddress || 'no site';
+      const label = (d.deviceId || '?') + ' · ' + site.slice(0, 40) + (d.tenantName ? ' (' + d.tenantName + ')' : '');
+      return `<option value="${escapeHtml(d.deviceId)}">${escapeHtml(label)}</option>`;
+    }).join('');
+}
+
+function applyFilter() {
+  const q = $('searchInput').value.toLowerCase().trim();
+  const h = $('filterHealth').value;
+  const p = $('filterPartner').value;
+  state.filtered = state.devices.filter(d => {
+    if (h !== 'all') {
+      // Match against real healthState (post-enrichment) OR registry status
+      const dh = d.healthState ? normalizeHealth(d.healthState)
+               : (d.status === 'installed' ? 'healthy' : 'unknown');
+      if (dh !== h) return false;
+    }
+    if (p !== 'all' && d.tenantName !== p) return false;
+    if (q) {
+      const haystack = ((d.deviceId || '') + ' ' + (d.siteName || '') + ' ' + (d.siteAddress || '') + ' ' + (d.tenantName || '') + ' ' + (d.imei || '') + ' ' + (d.simIccid || '')).toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+  sortDevices();
+  renderFleetTable();
+  $('resultCount').textContent = state.filtered.length + ' of ' + state.devices.length;
+  $('fleetMeta').textContent = state.filtered.length + ' devices · sorted by ' + state.sortKey;
+}
+
+function sortDevices() {
+  const key = state.sortKey;
+  const dir = state.sortAsc ? 1 : -1;
+  state.filtered.sort((a, b) => {
+    let va = a[key], vb = b[key];
+    // Special cases
+    if (key === 'battery') { va = a.batteryMillivolts; vb = b.batteryMillivolts; }
+    if (key === 'uptime') {
+      va = (a.lastSeen && a.lastHelloAt) ? new Date(a.lastSeen) - new Date(a.lastHelloAt) : 0;
+      vb = (b.lastSeen && b.lastHelloAt) ? new Date(b.lastSeen) - new Date(b.lastHelloAt) : 0;
+    }
+    if (key === 'lastSeen') {
+      va = a.lastSeen ? new Date(a.lastSeen).getTime() : 0;
+      vb = b.lastSeen ? new Date(b.lastSeen).getTime() : 0;
+    }
+    if (key === 'location') { va = a.siteName || a.siteAddress || ''; vb = b.siteName || b.siteAddress || ''; }
+    if (key === 'healthState') {
+      const order = { healthy: 1, warning: 2, critical: 3, unknown: 4 };
+      const ha = a.healthState ? normalizeHealth(a.healthState) : (a.status === 'installed' ? 'healthy' : 'unknown');
+      const hb = b.healthState ? normalizeHealth(b.healthState) : (b.status === 'installed' ? 'healthy' : 'unknown');
+      va = order[ha] || 5;
+      vb = order[hb] || 5;
+    }
+    if (va == null) va = '';
+    if (vb == null) vb = '';
+    if (typeof va === 'string') va = va.toLowerCase();
+    if (typeof vb === 'string') vb = vb.toLowerCase();
+    return va < vb ? -dir : va > vb ? dir : 0;
+  });
+}
+
+function renderFleetTable() {
+  const tbody = $('fleetTbody');
+  if (!state.filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty-state">No devices match the current filter.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = state.filtered.map(d => {
+    const mv = (d.batteryMillivolts != null) ? d.batteryMillivolts : null;
+    const pct = mv != null ? batteryPct(mv) : 0;
+    const bclass = batteryClass(pct);
+    const battery = mv != null ? `
+      <span class="battery-cell">
+        <span class="battery-bar"><span class="battery-fill ${bclass}" style="width:${pct}%"></span></span>
+        <span>${(mv/1000).toFixed(2)}V</span>
+      </span>` : '<span style="color:var(--ink-soft)">—</span>';
+    const uptime = (d.lastSeen && d.lastHelloAt)
+      ? fmtUptime(new Date(d.lastSeen) - new Date(d.lastHelloAt))
+      : '—';
+    // Health pill: prefer real healthState from /status enrichment, fallback to registry status
+    let healthLbl, healthCls;
+    if (d.healthState) {
+      healthLbl = d.healthState;
+      healthCls = normalizeHealth(d.healthState);
+    } else if (d.status) {
+      healthLbl = d.status; // 'assigned' / 'installed'
+      healthCls = (d.status === 'installed') ? 'healthy' : 'unknown';
+    } else {
+      healthLbl = 'unknown';
+      healthCls = 'unknown';
+    }
+    const lastSeen = d.lastSeen ? fmtAgo(d.lastSeen) : '—';
+    // Site cell — show siteName as primary, full address on hover via title
+    const siteName = d.siteName || d.siteAddress || '—';
+    const siteTitle = (d.siteAddress && d.siteAddress !== d.siteName) ? d.siteAddress : '';
+    // Customer cell — tenantName from registry
+    const customer = d.tenantName ? `<span class="partner-pill">${escapeHtml(d.tenantName)}</span>` : '<span style="color:var(--ink-soft)">—</span>';
+    // Device cell — deviceId + firmware version subtitle if present
+    const fw = d.firmwareVersion ? `<br><span style="font-size:9px;color:var(--ink-soft);letter-spacing:0.4px">${escapeHtml(d.firmwareVersion)}</span>` : '';
+    return `<tr>
+      <td><strong>${escapeHtml(d.deviceId || '—')}</strong>${fw}</td>
+      <td title="${escapeHtml(siteTitle)}">${escapeHtml(siteName)}</td>
+      <td>${customer}</td>
+      <td>${battery}</td>
+      <td>${uptime}</td>
+      <td title="${escapeHtml(d.lastSeen || '')}">${lastSeen}</td>
+      <td><span class="health-pill ${healthCls}">${escapeHtml(healthLbl)}</span></td>
+      <td>
+        <span class="row-actions">
+          <button class="row-action-btn" data-health="${escapeHtml(d.deviceId)}" title="Open device health report">Health</button>
+          <button class="row-action-btn" data-history="${escapeHtml(d.deviceId)}" title="Commissioning history">History</button>
+          <button class="row-action-btn" data-dashboard="${escapeHtml(d.deviceId)}" title="Open customer dashboard embedded in admin">Dashboard</button>
+          <button class="row-action-btn" data-export="${escapeHtml(d.deviceId)}">Export</button>
+        </span>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Wire up row-level action buttons
+  tbody.querySelectorAll('[data-export]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openExportModal(btn.getAttribute('data-export'));
+    });
+  });
+  tbody.querySelectorAll('[data-dashboard]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openCustomerDashboard(btn.getAttribute('data-dashboard'));
+    });
+  });
+  tbody.querySelectorAll('[data-health]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openHealthReport(btn.getAttribute('data-health'));
+    });
+  });
+  tbody.querySelectorAll('[data-history]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      openCommissionModal(btn.getAttribute('data-history'));
+    });
+  });
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   FILTERS + SORT HOOKS
+   ────────────────────────────────────────────────────────────────────── */
+$('searchInput').addEventListener('input', applyFilter);
+$('filterHealth').addEventListener('change', applyFilter);
+$('filterPartner').addEventListener('change', applyFilter);
+$('clearFiltersBtn').addEventListener('click', () => {
+  $('searchInput').value = '';
+  $('filterHealth').value = 'all';
+  $('filterPartner').value = 'all';
+  applyFilter();
+  toast('Filters cleared');
+});
+
+document.querySelectorAll('.fleet-table thead th.sortable').forEach(th => {
+  th.addEventListener('click', () => {
+    const key = th.getAttribute('data-sort');
+    if (state.sortKey === key) {
+      state.sortAsc = !state.sortAsc;
+    } else {
+      state.sortKey = key;
+      state.sortAsc = true;
+    }
+    // Update header indicators
+    document.querySelectorAll('.fleet-table thead th').forEach(h => {
+      h.classList.remove('sorted', 'asc');
+    });
+    th.classList.add('sorted');
+    if (state.sortAsc) th.classList.add('asc');
+    sortDevices();
+    renderFleetTable();
+  });
+});
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   EXPORT MODAL + CSV GENERATION
+   ────────────────────────────────────────────────────────────────────── */
+function openExportModal(deviceId) {
+  $('exportModal').classList.add('show');
+  const sel = $('exDevice');
+  if (deviceId) sel.value = deviceId;
+  // Sensible default range — last 7 days
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 86400000);
+  if (!$('exFrom').value) $('exFrom').value = isoDate(weekAgo);
+  if (!$('exTo').value) $('exTo').value = isoDate(new Date(now.getTime() + 86400000));
+  $('exStatus').textContent = '';
+  $('exStatus').className = 'modal-status';
+}
+
+function closeExportModal() { $('exportModal').classList.remove('show'); }
+
+$('exportBtn').addEventListener('click', () => openExportModal(''));
+$('exportClose').addEventListener('click', closeExportModal);
+$('exCancelBtn').addEventListener('click', closeExportModal);
+$('exportModal').addEventListener('click', (e) => {
+  if (e.target === $('exportModal')) closeExportModal();
+});
+
+// CSV generation — escapes commas/quotes/newlines per RFC 4180
+function csvEscape(v) {
+  if (v == null) return '';
+  const s = String(v);
+  if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function csvRows(rows) { return rows.map(r => r.map(csvEscape).join(',')).join('\r\n'); }
+
+// Trigger a CSV download in browser
+function downloadCsv(filename, text) {
+  const blob = new Blob([text], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// Convert a /data response into CSV rows by expanding each frame into 12 buckets
+function framesToCsvRows(frames, columnsMode, deviceId, resolution) {
+  // Bucket spacing only applies to 5-min resolution, where one frame really
+  // does contain multiple 5-min buckets. For 15min/1hour/1day resolutions
+  // each frame already represents a single period, so buckets must not be
+  // spread out in 5-min steps — that silently produced wrong timestamps.
+  const bucketStepMs = (resolution === '5min') ? 5 * 60000 : 0;
+  const isStd = columnsMode === 'standard';
+  const isDiag = columnsMode === 'diagnostic';
+  // ALL mode includes everything we can find
+  let header;
+  if (isStd) {
+    header = ['timestamp_utc', 'bucket', 'kwh', 'pulses', 'kw_avg', 'battery_mv', 'device_id'];
+  } else if (isDiag) {
+    header = ['timestamp_utc', 'bucket', 'kwh', 'pulses', 'kw_avg', 'battery_mv', 'pulse_rate', 'consec_fail', 'zero_buckets', 'min_contrast', 'reset_reason', 'device_id'];
+  } else {
+    // ALL: list every key seen in any frame
+    const keys = new Set(['timestamp_utc', 'bucket', 'kwh', 'pulses', 'kw_avg']);
+    for (const f of frames) for (const k of Object.keys(f)) {
+      if (!/^(intervalKwh|pulseCount)\d+$/.test(k)) keys.add(k);
+    }
+    header = Array.from(keys);
+    header.push('device_id');
+  }
+
+  const rows = [header];
+  for (const f of frames) {
+    const ts = f.timestamp;
+    const bc = Number(f.bucketCount) || 12;
+    const pulseRate = Number(f.pulseRate) || 1000;
+    for (let i = 1; i <= bc; i++) {
+      const kwh = Number(f['intervalKwh' + i]);
+      const pulses = Number(f['pulseCount' + i]);
+      // Bucket timestamp = frame start + (i-1) * step (step is 0 for non-5min
+      // resolutions, so multi-bucket frames there fall back to the frame's
+      // own timestamp instead of being spread out incorrectly).
+      const bucketDt = new Date(new Date(ts).getTime() + (i - 1) * bucketStepMs);
+      const tsBucket = bucketDt.toISOString().replace(/\.\d{3}Z$/, 'Z');
+      const kwAvg = isFinite(kwh) ? kwh * 12 : null;
+
+      if (isStd) {
+        rows.push([tsBucket, i, kwh, pulses, kwAvg, f.batteryMillivolts, deviceId]);
+      } else if (isDiag) {
+        rows.push([tsBucket, i, kwh, pulses, kwAvg, f.batteryMillivolts, pulseRate,
+                   f.consecutiveFailCount, f.zeroBucketCount, f.minContrast,
+                   f.resetReason, deviceId]);
+      } else {
+        // ALL mode
+        const row = header.map(col => {
+          if (col === 'timestamp_utc') return tsBucket;
+          if (col === 'bucket') return i;
+          if (col === 'kwh') return kwh;
+          if (col === 'pulses') return pulses;
+          if (col === 'kw_avg') return kwAvg;
+          if (col === 'device_id') return deviceId;
+          return f[col] ?? '';
+        });
+        rows.push(row);
+      }
+    }
+  }
+  return rows;
+}
+
+$('exDownloadBtn').addEventListener('click', async () => {
+  const deviceId = $('exDevice').value;
+  const from = $('exFrom').value;
+  const to = $('exTo').value;
+  const resolution = $('exResolution').value;
+  const columnsMode = $('exColumns').value;
+
+  if (!deviceId) { setExStatus('Pick a device first', 'error'); return; }
+  if (!from || !to) { setExStatus('Pick both From and To dates', 'error'); return; }
+  if (from >= to) {
+    setExStatus('"From" must be before "To" — "To" is exclusive, so equal or reversed dates always give a zero-length range with no data.', 'error');
+    return;
+  }
+
+  setExStatus('Fetching telemetry…', 'loading');
+  try {
+    const fromIso = from + 'T00:00:00Z';
+    const toIso = to + 'T00:00:00Z';
+    const json = await apiDeviceDataAuto(deviceId, fromIso, toIso, resolution);
+    const frames = json.data || json.frames || [];
+    if (!frames.length) {
+      setExStatus('No data in that range', 'error');
+      return;
+    }
+    const rows = framesToCsvRows(frames, columnsMode, deviceId, resolution);
+    const csv = csvRows(rows);
+    const filename = `${deviceId}_${from}_to_${to}_${resolution}.csv`;
+    downloadCsv(filename, csv);
+    setExStatus('Downloaded ' + (rows.length - 1) + ' rows · ' + filename, 'ok');
+    toast('CSV downloaded: ' + filename, 'success');
+  } catch (err) {
+    console.error(err);
+    setExStatus('Export failed: ' + err.message, 'error');
+  }
+});
+
+function setExStatus(text, kind) {
+  $('exStatus').textContent = text;
+  $('exStatus').className = 'modal-status' + (kind ? ' ' + kind : '');
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   THEME + REFRESH
+   ────────────────────────────────────────────────────────────────────── */
+function applyTheme(theme) {
+  document.body.setAttribute('data-theme', theme);
+  localStorage.setItem('cts_admin_theme', theme);
+  $('themeToggle').textContent = theme === 'dark' ? '◐' : '◑';
+}
+$('themeToggle').addEventListener('click', () => {
+  const cur = document.body.getAttribute('data-theme') || 'dark';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+});
+applyTheme(localStorage.getItem('cts_admin_theme') || 'dark');
+
+$('refreshBtn').addEventListener('click', () => {
+  loadFleet();
+});
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   BOOT
+   ────────────────────────────────────────────────────────────────────── */
+/* ──────────────────────────────────────────────────────────────────────
+   HEALTH REPORT (per-device deep dive)
+   ────────────────────────────────────────────────────────────────────── */
+
+// STM32-family reset reason decoder. The firmware reports a bitfield; common bits:
+//   0x01 = Low Power Reset
+//   0x02 = Window Watchdog
+//   0x04 = Independent Watchdog
+//   0x08 = Software Reset
+//   0x10 = Pin Reset (NRST)
+//   0x20 = Power-On / Brown-Out Reset (POR/BOR)
+//   0x40 = Option Byte Loader
+//   0x80 = Firewall
+// Codes 48 (0x30 = POR + PIN) and 32 (0x20 = POR only) are most common after
+// commissioning. If the firmware uses a different scheme, adjust here.
+function fmtResetReason(code) {
+  if (code == null || code === '') return '—';
+  const c = Number(code);
+  if (!isFinite(c)) return String(code);
+  const flags = [];
+  if (c & 0x20) flags.push('Power-On');
+  if (c & 0x10) flags.push('Pin Reset');
+  if (c & 0x08) flags.push('Software');
+  if (c & 0x04) flags.push('Indep WDog');
+  if (c & 0x02) flags.push('Win WDog');
+  if (c & 0x01) flags.push('Low Power');
+  if (c & 0x40) flags.push('Opt Byte');
+  if (c & 0x80) flags.push('Firewall');
+  return flags.length ? flags.join(' + ') + ' (' + c + ')' : 'Code ' + c;
+}
+
+// Decode SIM ICCID into carrier + network type.
+// ICCID format: 89 (telecom industry) + CC (country) + II (issuer) + serial + check
+// Reference: ITU-T E.118
+function decodeIccid(iccid) {
+  const out = { carrier: '—', network: '—', country: '—' };
+  if (!iccid || iccid.length < 7) return out;
+  const s = String(iccid).replace(/\s/g, '');
+  if (!s.startsWith('89')) return out;
+
+  // Country code (next 1-3 digits, varies by country)
+  // Common: 65=SG, 61=AU, 60=MY, 1=US/CA, 44=UK, 49=DE
+  const cc2 = s.substring(2, 4);
+  const cc3 = s.substring(2, 5);
+  let country, ccLen;
+  const map2 = {
+    '65': 'Singapore', '61': 'Australia', '60': 'Malaysia',
+    '44': 'UK', '49': 'Germany', '33': 'France',
+    '31': 'Netherlands', '46': 'Sweden', '47': 'Norway',
+    '01': 'USA/Canada'
+  };
+  const map3 = {
+    '852': 'Hong Kong', '853': 'Macau', '886': 'Taiwan',
+    '420': 'Czech Republic', '882': 'International (1NCE)'
+  };
+  if (map3[cc3]) { country = map3[cc3]; ccLen = 3; }
+  else if (map2[cc2]) { country = map2[cc2]; ccLen = 2; }
+  else { country = 'CC=' + cc2; ccLen = 2; }
+  out.country = country;
+
+  // Issuer code (next 2-3 digits) — varies
+  const issuerStart = 2 + ccLen;
+  const issuer3 = s.substring(issuerStart, issuerStart + 3);
+  const issuer2 = s.substring(issuerStart, issuerStart + 2);
+  // 1NCE international SIMs use ICCID prefix 8988228 or 8988307 (issuer 28 / 307 on intl. CC 882)
+  // Known SG operators: 65015=SingTel, 65017=StarHub, 65018=M1
+  // Known AU operators: 61020=Telstra, 61045=Optus, 61056=Vodafone
+  const carrierMap = {
+    '8988228': '1NCE',          // 1NCE
+    '8988307': '1NCE',          // 1NCE alt prefix
+    '6501501': 'SingTel',
+    '6501502': 'SingTel',
+    '6501701': 'StarHub',
+    '6501801': 'M1',
+    '6102001': 'Telstra',
+    '6104501': 'Optus',
+    '6105601': 'Vodafone AU'
+  };
+  const prefix7 = s.substring(0, 7);
+  const prefix5 = s.substring(0, 5);
+  if (carrierMap[prefix7]) out.carrier = carrierMap[prefix7];
+  else if (carrierMap[prefix5]) out.carrier = carrierMap[prefix5];
+  else out.carrier = country + ' (issuer ' + issuer3 + ')';
+
+  // Network type — most modern IoT SIMs are LTE-M / NB-IoT.
+  // Energy Eye uses LTE-M per the firmware spec.
+  out.network = 'LTE-M / NB-IoT';
+
+  return out;
+}
+
+
+// Switch to the health-report view
+function showHealthView() {
+  state.currentView = 'health';
+  $('viewFleet').classList.remove('active');
+  $('viewCustomer').classList.remove('active');
+  $('viewHealth').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function showFleetView() {
+  state.currentView = 'fleet';
+  $('viewHealth').classList.remove('active');
+  $('viewCustomer').classList.remove('active');
+  $('viewFleet').classList.add('active');
+}
+function showCustomerView() {
+  state.currentView = 'customer';
+  $('viewFleet').classList.remove('active');
+  $('viewHealth').classList.remove('active');
+  $('viewCustomer').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('backToFleetBtn').addEventListener('click', showFleetView);
+$('backFromCustomerBtn').addEventListener('click', () => {
+  // Clear the iframe src to stop any lingering API calls
+  $('customerFrame').src = 'about:blank';
+  showFleetView();
+});
+$('openCustomerNewTabBtn').addEventListener('click', openCustomerDashboardNewTab);
+
+// Open the health report for a specific device. Fetches /status + 24h /data.
+async function openHealthReport(deviceId) {
+  const d = state.devices.find(x => x.deviceId === deviceId);
+  if (!d) { toast('Device not found', 'error'); return; }
+
+  showHealthView();
+
+  // Reset the view to "loading" state immediately
+  $('hrTitle').textContent = 'Device Health Report';
+  $('hrSiteName').textContent = d.siteName || d.siteAddress || 'no site';
+  $('hrDeviceId').textContent = deviceId;
+  $('hrCustomer').textContent = d.tenantName || 'unassigned';
+  $('hrLastSeen').textContent = 'Loading…';
+  // SIM panel — populate from registry data (ICCID + IMEI) we already have
+  $('hrSimIccid').textContent = d.simIccid || '—';
+  $('hrSimImei').textContent = d.imei || deviceId.replace(/^ee-/, '') || '—';
+  const simInfo = decodeIccid(d.simIccid);
+  $('hrSimCarrier').textContent = simInfo.carrier;
+  $('hrSimNetwork').textContent = simInfo.network;
+  // Status derives from whether device is reporting recently (decided after /status fetch)
+  $('hrSimStatus').textContent = 'checking…';
+  $('hrTxBody').innerHTML = '<tr><td colspan="8" class="empty-state">Fetching last 24h frames…</td></tr>';
+
+  // Resolve partner key
+  const partnerKey = tenantToKey(d.tenantName) || CONFIG.PARTNER_KEYS.sg;
+
+  // Fetch /status (latest snapshot) + /data (24h history) in parallel
+  let status = null, frames = [];
+  try {
+    const now = new Date();
+    const dayAgo = new Date(now.getTime() - 24 * 3600 * 1000);
+    const fromIso = dayAgo.toISOString();
+    const toIso = now.toISOString();
+
+    const [statusResp, dataResp] = await Promise.all([
+      apiDeviceStatus(deviceId, partnerKey).catch(() => apiDeviceStatusAuto(deviceId)),
+      apiDeviceData(deviceId, partnerKey, fromIso, toIso, '5min').catch(() => apiDeviceDataAuto(deviceId, fromIso, toIso, '5min'))
+    ]);
+    status = statusResp;
+    frames = (dataResp && (dataResp.data || dataResp.frames || [])) || [];
+  } catch (err) {
+    toast('Health report fetch failed: ' + err.message, 'error');
+    $('hrTxBody').innerHTML = '<tr><td colspan="8" class="empty-state">⚠ Fetch failed: ' + escapeHtml(err.message) + '</td></tr>';
+    return;
+  }
+
+  renderHealthReport(d, status, frames);
+
+  // 1NCE — match SIM by IMEI since the Energy Eye API doesn't return ICCID.
+  // IMEI comes from /status enrichment or the device registry.
+  const imei = status?.imei || d.imei || (deviceId.replace(/^ee-/, ''));
+  const note = $('hrSim1nceNote');
+  note.style.display = 'block';
+  note.textContent = '⟳ fetching 1NCE live data…';
+
+  onceFindSimByImei(imei).then(async sim => {
+    if (!sim) {
+      note.textContent = '1NCE: no SIM matched IMEI ' + imei;
+      return;
+    }
+    // Found the SIM — populate ICCID in the panel and fetch quota
+    const iccid = sim.iccid || sim.id || sim.sim_id || '';
+    if (iccid) {
+      const el = $('hrSimIccid');
+      if (el) el.textContent = iccid;
+    }
+    // Fetch quota in parallel
+    const quota = iccid ? await onceGetSimQuota(iccid).catch(() => null) : null;
+    fillSimPanel(sim, quota);
+  }).catch(err => {
+    note.textContent = '1NCE error: ' + err.message;
+  });
+}
+
+// Fill 1NCE live rows in the SIM Card panel
+function fillSimPanel(sim, quota) {
+  const note = $('hrSim1nceNote');
+
+  if (!sim || sim._err) {
+    if (note) { note.style.display = 'block'; note.textContent = '⚠ 1NCE: ' + (sim?._err || 'fetch failed'); }
+    return;
+  }
+
+  // Log raw so exact field names are visible in DevTools console
+  console.log('[1NCE] SIM record:', JSON.parse(JSON.stringify(sim)));
+  console.log('[1NCE] Quota record:', quota);
+
+  // SIM account status — 1NCE: "Activated", "Suspended", "Deleted"
+  const acctStatus = sim.status || sim.sim_status || sim.simStatus || '';
+  if (acctStatus) {
+    const el = $('hrSim1nceStatus');
+    if (el) {
+      el.textContent = acctStatus;
+      el.className = 'v ' + (acctStatus.toLowerCase().includes('activ') ? 'good' : acctStatus.toLowerCase().includes('suspend') ? 'warn' : 'bad');
+    }
+    const row = $('hrSim1nceStatusRow');
+    if (row) row.style.display = '';
+  }
+
+  // Carrier / operator — cover all known 1NCE field names
+  const carrier = sim.current_network || sim.currentNetwork ||
+                  sim.operator || sim.network_name || sim.networkName ||
+                  sim.network || sim.carrier || sim.roaming_network || '';
+  if (carrier) { const el = $('hrSimCarrier'); if (el) el.textContent = carrier; }
+
+  // Network / radio access type
+  const netType = sim.rat || sim.radio_access_technology || sim.radioAccessTechnology ||
+                  sim.network_type || sim.networkType || sim.technology || '';
+  if (netType) { const el = $('hrSimNetwork'); if (el) el.textContent = netType; }
+
+  // IP address
+  const ip = sim.ip_address || sim.ipAddress ||
+             (sim.pdp_context && sim.pdp_context.ip) ||
+             (sim.current_session && sim.current_session.ip) || '';
+  if (ip) {
+    const el = $('hrSimIp'); if (el) el.textContent = ip;
+    const row = $('hrSimIpRow'); if (row) row.style.display = '';
+  }
+
+  // Last activity
+  const lastActivity = sim.last_updated || sim.lastUpdated ||
+                       sim.last_data_usage || sim.lastDataUsage ||
+                       sim.last_connection || sim.lastConnection || '';
+  if (lastActivity) {
+    const el = $('hrSimLast'); if (el) el.textContent = fmtAgo(lastActivity);
+    const row = $('hrSimLastRow'); if (row) row.style.display = '';
+  }
+
+  // Data usage — quota endpoint first, fall back to fields on SIM record
+  const used  = quota?.volume ?? quota?.data_volume ?? quota?.used_volume ?? quota?.used ??
+                sim.volume ?? sim.data_volume ?? sim.data_used ?? null;
+  const total = quota?.total_volume ?? quota?.total ?? quota?.quota_volume ??
+                sim.total_volume ?? sim.data_limit ?? sim.quota ?? null;
+  const rem   = quota?.remaining_volume ?? quota?.remaining ??
+                (total != null && used != null ? total - used : null);
+
+  if (used != null) {
+    const el = $('hrSimData');
+    if (el) el.textContent = fmtBytes(used) + (total != null ? ' / ' + fmtBytes(total) : '');
+    const row = $('hrSimDataRow'); if (row) row.style.display = '';
+  }
+  if (rem != null) {
+    const el = $('hrSimDataRem');
+    if (el) {
+      el.textContent = fmtBytes(rem);
+      const pct = total ? Math.round((rem / total) * 100) : null;
+      el.className = 'v ' + (pct == null ? '' : pct > 30 ? 'good' : pct > 10 ? 'warn' : 'bad');
+    }
+    const row = $('hrSimDataRemRow'); if (row) row.style.display = '';
+  }
+
+  if (note) {
+    note.style.display = 'block';
+    note.textContent = '✓ via 1NCE Management API · ' + new Date().toLocaleTimeString();
+  }
+}
+
+// Render all 4 panels + transmissions table
+function renderHealthReport(device, status, frames) {
+  // Overall status pill
+  const health = status?.healthState ? normalizeHealth(status.healthState) : 'unknown';
+  const statusPill = $('hrStatusPill');
+  // Treat real warnings/critical as DEGRADED in the report
+  let pillCls = 'healthy', pillLbl = (status?.healthState || 'unknown').toUpperCase();
+  if (health === 'warning') { pillCls = 'degraded'; pillLbl = 'DEGRADED'; }
+  else if (health === 'critical') { pillCls = 'critical'; pillLbl = 'CRITICAL'; }
+  else if (health === 'healthy') { pillCls = 'healthy'; pillLbl = 'HEALTHY'; }
+  statusPill.className = 'report-status-pill ' + pillCls;
+  statusPill.textContent = pillLbl;
+
+  // Last-seen badge in header
+  $('hrLastSeen').textContent = status?.lastSeen ? 'Last seen: ' + fmtAgo(status.lastSeen) : 'Last seen: —';
+
+  // ────── SIM Status — derive from comms freshness
+  // If device reported within last 2 hours → online; 2-24h → idle; >24h → offline
+  const simStatusEl = $('hrSimStatus');
+  if (status?.lastSeen) {
+    const ageMs = Date.now() - new Date(status.lastSeen).getTime();
+    if (ageMs < 2 * 3600 * 1000) {
+      simStatusEl.textContent = 'Online';
+      simStatusEl.className = 'v good';
+    } else if (ageMs < 24 * 3600 * 1000) {
+      simStatusEl.textContent = 'Idle (' + fmtUptime(ageMs) + ')';
+      simStatusEl.className = 'v warn';
+    } else {
+      simStatusEl.textContent = 'Offline (' + fmtUptime(ageMs) + ')';
+      simStatusEl.className = 'v bad';
+    }
+  } else {
+    simStatusEl.textContent = 'Unknown';
+    simStatusEl.className = 'v';
+  }
+  // Prefer IMEI from /status (richer); fallback to registry imei
+  if (status?.imei) $('hrSimImei').textContent = status.imei;
+
+  // ────── Battery & Power
+  const mv = status?.batteryMillivolts;
+  const hasBatt = mv != null;
+  const v = hasBatt ? (mv / 1000).toFixed(2) + 'V' : '—';
+  $('hrBattV').textContent = v;
+  const pct = hasBatt ? batteryPct(mv) : 0;
+  const bcls = batteryClass(pct);
+  $('hrBattPct').textContent = hasBatt ? pct + '%' : '—';
+  $('hrBattPct').className = 'v ' + (bcls === 'good' ? 'good' : bcls === 'warn' ? 'warn' : 'bad');
+  const bbar = $('hrBattBar');
+  bbar.style.width = pct + '%';
+  bbar.className = 'fill ' + bcls;
+  $('hrResetReason').textContent = fmtResetReason(status?.lastHelloResetReason ?? status?.resetReason);
+  const uptimeMs = (status?.lastSeen && status?.lastHelloAt)
+    ? new Date(status.lastSeen) - new Date(status.lastHelloAt) : null;
+  $('hrUptime').textContent = uptimeMs != null ? fmtUptime(uptimeMs) : '—';
+
+  // ────── Connectivity (24h) — derive from frames
+  // Each frame represents one hour worth of buckets.
+  const uniqueFrameTimes = new Set(frames.map(f => f.timestamp));
+  const frameCount = uniqueFrameTimes.size;
+  $('hrFrames').textContent = frameCount + ' / 24';
+  const fcls = frameCount >= 22 ? 'good' : frameCount >= 18 ? 'warn' : 'bad';
+  $('hrFrames').className = 'v ' + fcls;
+  const coveragePct = Math.round((frameCount / 24) * 100);
+  $('hrCoverage').textContent = coveragePct + '%';
+  $('hrCoverage').className = 'v ' + fcls;
+  const cbar = $('hrCoverageBar');
+  cbar.style.width = Math.min(100, coveragePct) + '%';
+  cbar.className = 'fill ' + fcls;
+  const consFails = status?.consecutiveFailCount;
+  $('hrConsFails').textContent = consFails ?? '—';
+  $('hrConsFails').className = 'v ' + (consFails == null ? '' : consFails === 0 ? 'good' : consFails > 5 ? 'bad' : 'warn');
+  $('hrFrameAge').textContent = status?.lastDataTimestamp ? fmtAgo(status.lastDataTimestamp) : (status?.lastSeen ? fmtAgo(status.lastSeen) : '—');
+
+  // ────── Sensor Health — last cycle + 24h aggregates
+  $('hrRecals').textContent = status?.recalCount ?? '—';
+  const zeroLast = status?.zeroBucketCount ?? 0;
+  $('hrZeroLast').textContent = zeroLast;
+  $('hrZeroLast').className = 'v ' + (zeroLast === 0 ? 'good' : zeroLast > 2 ? 'bad' : 'warn');
+  // Sum zeroBucketCount across all 24h frames; total buckets = frames × 12
+  const zero24h = frames.reduce((s, f) => s + (Number(f.zeroBucketCount) || 0), 0);
+  const totalBuckets = frameCount * 12;
+  $('hrZero24h').textContent = zero24h + ' / ' + totalBuckets;
+  $('hrZero24h').className = 'v ' + (zero24h === 0 ? 'good' : zero24h > 10 ? 'bad' : 'warn');
+  const minContrast = status?.minContrast;
+  $('hrMinContrast').textContent = minContrast != null ? minContrast : '—';
+  $('hrMinContrast').className = 'v ' + (minContrast == null ? '' : minContrast >= 150 ? 'good' : minContrast >= 50 ? 'warn' : 'bad');
+  $('hrSasRen').textContent = status?.sasRenewCount ?? '—';
+
+  // ────── Recent Transmissions table
+  if (!frames.length) {
+    $('hrTxBody').innerHTML = '<tr><td colspan="8" class="empty-state">No transmissions in the last 24h.</td></tr>';
+    $('hrTxMeta').textContent = '0 frames';
+    return;
+  }
+
+  // Sort frames newest-first
+  const sorted = [...frames].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  const offsetMs = parseUtcOffset(device.tenantName);
+
+  $('hrTxBody').innerHTML = sorted.map(f => {
+    const ts = new Date(f.timestamp);
+    const utcHH = String(ts.getUTCHours()).padStart(2, '0');
+    const utcMM = String(ts.getUTCMinutes()).padStart(2, '0');
+    const utcStr = ts.toISOString().slice(0, 10) + ' ' + utcHH + ':' + utcMM;
+    const local = new Date(ts.getTime() + offsetMs);
+    const lHH = String(local.getUTCHours()).padStart(2, '0');
+    const lMM = String(local.getUTCMinutes()).padStart(2, '0');
+    const localStr = local.toISOString().slice(0, 10) + ' ' + lHH + ':' + lMM + ' ' + offsetLabel(offsetMs);
+
+    const buckets = [];
+    let total = 0;
+    const bc = Number(f.bucketCount) || 12;
+    for (let i = 1; i <= bc; i++) {
+      const k = Number(f['intervalKwh' + i]);
+      if (isFinite(k)) {
+        total += k;
+        buckets.push('<span>' + k.toFixed(2) + '</span>');
+      } else {
+        buckets.push('<span class="v-zero">—</span>');
+      }
+    }
+    const fail = Number(f.consecutiveFailCount) || 0;
+    const recal = Number(f.recalCount) || 0;
+    const zeros = Number(f.zeroBucketCount) || 0;
+    const failCls = fail === 0 ? 'v-zero' : fail > 5 ? 'v-bad' : 'v-flag';
+    const zeroCls = zeros === 0 ? 'v-zero' : zeros > 2 ? 'v-bad' : 'v-flag';
+    const battCls = (Number(f.batteryMillivolts) || 0) >= 2800 ? 'v-good' : 'v-flag';
+
+    return `<tr>
+      <td class="left"><div class="tx-time"><span class="utc">${utcStr}Z</span><span class="local">${localStr}</span></div></td>
+      <td>${total.toFixed(2)}</td>
+      <td class="left tx-buckets">${buckets.join('')}</td>
+      <td class="${battCls}">${f.batteryMillivolts ?? '—'}</td>
+      <td class="${failCls}">${fail}</td>
+      <td class="${recal === 0 ? 'v-zero' : ''}">${recal}</td>
+      <td class="${zeroCls}">${zeros}</td>
+      <td class="left">${escapeHtml(fmtResetReason(f.resetReason))}</td>
+    </tr>`;
+  }).join('');
+  $('hrTxMeta').textContent = sorted.length + ' frames · ' + frameCount + ' unique hours';
+}
+
+// Convert tenantName → UTC offset milliseconds (for local-time column)
+function parseUtcOffset(tenantName) {
+  return detectTenantRegion(tenantName) === 'au' ? 10 * 3600 * 1000 : 8 * 3600 * 1000;
+}
+function offsetLabel(ms) {
+  const hrs = Math.round(ms / 3600000);
+  return hrs >= 0 ? 'UTC+' + hrs : 'UTC' + hrs;
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   TAB BAR + ENTITY VIEWS (Customers / Sites)
+   ────────────────────────────────────────────────────────────────────── */
+
+// Extra state for entity tabs (loaded lazily on first tab switch)
+state.tenants = [];
+state.sites = [];
+state.activeTab = 'fleet';
+
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  // Visual: active tab indicator
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.getAttribute('data-tab') === tabName));
+  // Show the matching tab-content block, hide others
+  document.querySelectorAll('.tab-content').forEach(c => {
+    c.style.display = (c.getAttribute('data-tab-content') === tabName) ? '' : 'none';
+  });
+  // Lazy-load the underlying data for non-Fleet tabs
+  if (tabName === 'customers' && !state.tenants.length) loadCustomers();
+  if (tabName === 'sites' && !state.sites.length) loadSites();
+}
+
+// Wire up tab clicks
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => switchTab(t.getAttribute('data-tab')));
+});
+
+
+// ─── CUSTOMERS TAB ────────────────────────────────────────────
+async function loadCustomers() {
+  const grid = $('customersGrid');
+  grid.innerHTML = '<div class="empty-state">Loading customers…</div>';
+  try {
+    const resp = await apiTenants();
+    state.tenants = extractList(resp, 'tenants', 'customers');
+    renderCustomers();
+    $('tabCountCustomers').textContent = state.tenants.length;
+  } catch (err) {
+    grid.innerHTML = '<div class="empty-state">⚠ Failed to load customers: ' + escapeHtml(err.message) + '</div>';
+    toast('Customers load failed: ' + err.message, 'error');
+  }
+}
+
+function renderCustomers() {
+  const q = $('searchCustomers').value.toLowerCase().trim();
+  const grid = $('customersGrid');
+
+  // Build device count + site set per customer (using fleet data we already have)
+  const stats = {};
+  for (const d of state.devices) {
+    const tname = d.tenantName || 'Unassigned';
+    if (!stats[tname]) stats[tname] = { devices: 0, sites: new Set() };
+    stats[tname].devices++;
+    if (d.siteName) stats[tname].sites.add(d.siteName);
+  }
+
+  let list = state.tenants;
+  if (q) {
+    list = list.filter(t => {
+      const hay = ((t.name || '') + ' ' + (t.tenantName || '') + ' ' + (t.partnerId || '') + ' ' + (t.id || '')).toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty-state">No customers match the filter.</div>';
+    $('customersCount').textContent = '0 of ' + state.tenants.length;
+    $('customersMeta').textContent = '0 shown';
+    return;
+  }
+
+  grid.innerHTML = list.map(t => {
+    const name = t.name || t.tenantName || t.displayName || 'Unnamed';
+    const id = t.id || t.tenantId || '—';
+    const partner = t.partnerId || t.partner || '';
+    const created = t.createdAt ? new Date(t.createdAt).toISOString().slice(0, 10) : '';
+    const s = stats[name] || { devices: 0, sites: new Set() };
+    const partnerChip = partner ? `<span class="chip">${escapeHtml(partner).slice(0,32)}</span>` : '';
+    const createdChip = created ? `<span class="chip">Created ${escapeHtml(created)}</span>` : '';
+    return `<div class="entity-card" data-customer="${escapeHtml(name)}">
+      <div class="title">${escapeHtml(name)}</div>
+      <div class="subtitle">${escapeHtml(id)}</div>
+      <div class="stats-row">
+        <div class="stat"><div class="v">${s.devices}</div><div class="k">Devices</div></div>
+        <div class="stat"><div class="v">${s.sites.size}</div><div class="k">Sites</div></div>
+      </div>
+      <div class="meta-row">${partnerChip}${createdChip}</div>
+    </div>`;
+  }).join('');
+
+  // Click → filter Fleet view to this customer
+  grid.querySelectorAll('[data-customer]').forEach(card => {
+    card.addEventListener('click', () => {
+      const customerName = card.getAttribute('data-customer');
+      switchTab('fleet');
+      const sel = $('filterPartner');
+      const hasOption = Array.from(sel.options).some(o => o.value === customerName);
+      if (hasOption) {
+        // Exact match against a device.tenantName value — use the dropdown.
+        sel.value = customerName;
+        $('searchInput').value = '';
+      } else {
+        // /platform/tenants name didn't exactly match any device.tenantName —
+        // fall back to a text search so the click still actually filters
+        // something instead of silently doing nothing.
+        sel.value = 'all';
+        $('searchInput').value = customerName;
+      }
+      applyFilter();
+      toast('Filtered fleet to ' + customerName);
+    });
+  });
+
+  $('customersCount').textContent = list.length + ' of ' + state.tenants.length;
+  $('customersMeta').textContent = list.length + ' customers';
+}
+
+$('searchCustomers').addEventListener('input', renderCustomers);
+
+
+// ─── SITES TAB ────────────────────────────────────────────────
+async function loadSites() {
+  const grid = $('sitesGrid');
+  grid.innerHTML = '<div class="empty-state">Loading sites…</div>';
+  try {
+    const resp = await apiSites();
+    state.sites = extractList(resp, 'sites');
+    populateSitesCustomerFilter();
+    renderSites();
+    $('tabCountSites').textContent = state.sites.length;
+  } catch (err) {
+    grid.innerHTML = '<div class="empty-state">⚠ Failed to load sites: ' + escapeHtml(err.message) + '</div>';
+    toast('Sites load failed: ' + err.message, 'error');
+  }
+}
+
+function populateSitesCustomerFilter() {
+  const sel = $('filterSitesCustomer');
+  const customers = new Set();
+  for (const s of state.sites) {
+    const c = s.tenantName || s.customerName || s.customer;
+    if (c) customers.add(c);
+  }
+  sel.innerHTML = '<option value="all">All customers</option>' +
+    Array.from(customers).sort().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+}
+
+function renderSites() {
+  const q = $('searchSites').value.toLowerCase().trim();
+  const cf = $('filterSitesCustomer').value;
+  const grid = $('sitesGrid');
+
+  // Build device count per site (using fleet data)
+  const stats = {};
+  for (const d of state.devices) {
+    const sname = d.siteName || 'Unassigned';
+    if (!stats[sname]) stats[sname] = 0;
+    stats[sname]++;
+  }
+
+  let list = state.sites.filter(s => {
+    const customer = s.tenantName || s.customerName || s.customer || '';
+    if (cf !== 'all' && customer !== cf) return false;
+    if (q) {
+      const hay = ((s.name || '') + ' ' + (s.siteName || '') + ' ' + (s.address || '') + ' ' + (s.siteAddress || '') + ' ' + customer + ' ' + (s.id || '')).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty-state">No sites match the filter.</div>';
+    $('sitesCount').textContent = '0 of ' + state.sites.length;
+    $('sitesMeta').textContent = '0 shown';
+    return;
+  }
+
+  grid.innerHTML = list.map(s => {
+    const name = s.name || s.siteName || s.displayName || 'Unnamed site';
+    const id = s.id || s.siteId || '';
+    const address = s.address || s.siteAddress || '';
+    const customer = s.tenantName || s.customerName || s.customer || '';
+    const devices = stats[name] || 0;
+    const customerChip = customer ? `<span class="chip">${escapeHtml(customer)}</span>` : '';
+    const idChip = id ? `<span class="chip">${escapeHtml(id).slice(0,32)}</span>` : '';
+    return `<div class="entity-card" data-site="${escapeHtml(name)}">
+      <div class="title">${escapeHtml(name)}</div>
+      <div class="subtitle">${escapeHtml(address || id)}</div>
+      <div class="stats-row">
+        <div class="stat"><div class="v">${devices}</div><div class="k">Devices</div></div>
+      </div>
+      <div class="meta-row">${customerChip}${idChip}</div>
+    </div>`;
+  }).join('');
+
+  grid.querySelectorAll('[data-site]').forEach(card => {
+    card.addEventListener('click', () => {
+      const siteName = card.getAttribute('data-site');
+      switchTab('fleet');
+      $('searchInput').value = siteName;
+      applyFilter();
+      toast('Filtered fleet to site ' + siteName);
+    });
+  });
+
+  $('sitesCount').textContent = list.length + ' of ' + state.sites.length;
+  $('sitesMeta').textContent = list.length + ' sites';
+}
+
+$('searchSites').addEventListener('input', renderSites);
+$('filterSitesCustomer').addEventListener('change', renderSites);
+
+
+/* ──────────────────────────────────────────────────────────────────────
+   COMMISSIONING HISTORY MODAL
+   ────────────────────────────────────────────────────────────────────── */
+
+function openCommissionModal(deviceId) {
+  const d = state.devices.find(x => x.deviceId === deviceId);
+  if (!d) { toast('Device not found', 'error'); return; }
+
+  $('commissionModal').classList.add('show');
+  $('cmDeviceId').textContent = deviceId;
+  $('cmSite').textContent = d.siteName || d.siteAddress || '—';
+  $('cmCustomer').textContent = d.tenantName || 'Unassigned';
+  $('commissionTimeline').innerHTML = '<li class="empty-state">Fetching commissioning events…</li>';
+  $('cmStatus').textContent = '';
+
+  apiCommissioning(deviceId)
+    .then(resp => {
+      const events = extractList(resp, 'events', 'history', 'commissioning');
+      renderCommissionTimeline(events);
+    })
+    .catch(err => {
+      $('commissionTimeline').innerHTML = '<li class="empty-state">⚠ Failed to load: ' + escapeHtml(err.message) + '</li>';
+      $('cmStatus').textContent = 'Endpoint may not be available or device has no commissioning history.';
+      $('cmStatus').className = 'modal-status error';
+    });
+}
+
+function renderCommissionTimeline(events) {
+  const ul = $('commissionTimeline');
+  if (!events.length) {
+    ul.innerHTML = '<li class="empty-state">No commissioning events recorded.</li>';
+    return;
+  }
+  // Sort newest-first
+  const sorted = [...events].sort((a, b) => {
+    const ta = new Date(a.timestamp || a.createdAt || a.eventAt || 0).getTime();
+    const tb = new Date(b.timestamp || b.createdAt || b.eventAt || 0).getTime();
+    return tb - ta;
+  });
+
+  ul.innerHTML = sorted.map(ev => {
+    const action = (ev.action || ev.eventType || ev.type || 'event').toString();
+    const lcAction = action.toLowerCase();
+    let cls = '';
+    if (lcAction.includes('install') || lcAction.includes('commission')) cls = 'evt-install';
+    else if (lcAction.includes('decommission') || lcAction.includes('remove')) cls = 'evt-decommission';
+    else if (lcAction.includes('assign') || lcAction.includes('site')) cls = 'evt-assign';
+
+    const ts = ev.timestamp || ev.createdAt || ev.eventAt || '';
+    const tsStr = ts ? new Date(ts).toUTCString().replace(' GMT', ' UTC') : '—';
+    const ago = ts ? fmtAgo(ts) : '';
+
+    // Build a details block from any fields that look interesting
+    const details = [];
+    if (ev.userName || ev.user || ev.operatorName) details.push('<strong>By:</strong> ' + escapeHtml(ev.userName || ev.user || ev.operatorName));
+    if (ev.notes || ev.note || ev.description) details.push('<strong>Notes:</strong> ' + escapeHtml(ev.notes || ev.note || ev.description));
+    if (ev.siteName) details.push('<strong>Site:</strong> ' + escapeHtml(ev.siteName));
+    if (ev.tenantName) details.push('<strong>Customer:</strong> ' + escapeHtml(ev.tenantName));
+    if (ev.firmwareVersion) details.push('<strong>FW:</strong> ' + escapeHtml(ev.firmwareVersion));
+    if (ev.location) details.push('<strong>Location:</strong> ' + escapeHtml(ev.location));
+
+    return `<li class="commission-event ${cls}">
+      <div class="ev-head">
+        <span class="ev-action">${escapeHtml(action)}</span>
+        <span class="ev-time">${escapeHtml(tsStr)}${ago ? ' · ' + ago : ''}</span>
+      </div>
+      ${details.length ? '<div class="ev-detail">' + details.join('<br>') + '</div>' : ''}
+    </li>`;
+  }).join('');
+}
+
+function closeCommissionModal() { $('commissionModal').classList.remove('show'); }
+$('commissionClose').addEventListener('click', closeCommissionModal);
+$('cmCancelBtn').addEventListener('click', closeCommissionModal);
+$('commissionModal').addEventListener('click', (e) => {
+  if (e.target === $('commissionModal')) closeCommissionModal();
+});
+
+
+
+
+// Wrap loadFleet so renderMap() is called after each successful load.
+
+
+
+function bootMainView() {
+  loadFleet();
+  if (state.refreshTimer) clearInterval(state.refreshTimer);
+  state.refreshTimer = setInterval(() => {
+    // Only auto-poll the whole fleet while the Fleet tab is actually
+    // visible. Otherwise this was firing every 60s in the background even
+    // while looking at one device's Health Report, competing with that
+    // page's own /status + /data calls for the same API rate limit.
+    if (state.currentView === 'fleet') loadFleet();
+  }, CONFIG.REFRESH_INTERVAL_MS);
+}
+
+// Initial unlock/login state is handled entirely by the auth.onAuthStateChanged
+// listener registered above — it fires once immediately with Firebase's own
+// cached session state, so nothing else is needed here.
+</script>
+</body>
+</html>
