@@ -1283,6 +1283,16 @@ const CONFIG = {
 firebase.initializeApp(_fbConfig);
 const auth = firebase.auth();
 
+// SESSION persistence (not Firebase's default LOCAL): login is remembered
+// only while this tab/browser stays open. Closing the browser, the idle
+// auto-lock, or clicking "Lock" all fully clear it — reopening the file
+// always requires email+password again. LOCAL persistence (the default)
+// would instead remember the login indefinitely across browser restarts,
+// which is a bigger exposure window than intended for an admin tool.
+auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).catch(err => {
+  console.error('Failed to set SESSION persistence, Firebase default (LOCAL) applies instead:', err);
+});
+
 
 /* ──────────────────────────────────────────────────────────────────────
    STATE
@@ -1832,20 +1842,31 @@ function setConn(level, text) {
   $('connStatus').textContent = text;
 }
 
-// Run async tasks with a concurrency cap instead of firing all at once —
-// unbounded parallel /status calls across a whole fleet (potentially
-// doubled per-device by the key-retry fallback) is what was tripping the
-// API's 429 rate limit. 6 is a conservative starting guess, not a number
-// confirmed against the API's actual limit — tune if 429s persist or if
-// refresh feels too slow.
-async function mapWithConcurrency(items, limit, worker) {
+// Run async tasks with a concurrency cap AND pacing — a bare concurrency
+// cap alone (6 lanes going flat-out) was still tripping 429s once there
+// are enough devices, since it doesn't limit requests-per-second, only
+// how many are in flight at once. This adds:
+//   - staggerMs: minimum gap between successive request starts, per lane
+//   - adaptive backoff: the moment ANY request comes back 429, every lane
+//     pauses for a few seconds before continuing, instead of hammering
+//     straight through the rest of the device list
+function sleep(ms) { return new Promise(res => setTimeout(res, ms)); }
+let _fleetBackoffUntil = 0;
+async function mapWithConcurrency(items, limit, worker, staggerMs = 150) {
   const results = new Array(items.length);
   let idx = 0;
   async function runner() {
     while (idx < items.length) {
       const i = idx++;
-      try { results[i] = { status: 'fulfilled', value: await worker(items[i], i) }; }
-      catch (e) { results[i] = { status: 'rejected', reason: e }; }
+      const now = Date.now();
+      if (now < _fleetBackoffUntil) await sleep(_fleetBackoffUntil - now);
+      try {
+        results[i] = { status: 'fulfilled', value: await worker(items[i], i) };
+      } catch (e) {
+        if (e && e.status === 429) _fleetBackoffUntil = Date.now() + 4000; // back off 4s fleet-wide
+        results[i] = { status: 'rejected', reason: e };
+      }
+      if (staggerMs) await sleep(staggerMs);
     }
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runner));
@@ -1877,54 +1898,72 @@ async function loadFleet() {
     applyFilter();
     setConn('warn', 'enriching ' + deviceList.length + ' devices…');
 
-    // Phase 2: enrich each device with /status data — concurrency-capped
-    // (was unbounded parallel, which is what triggered the 429s) — for
-    // battery, health, uptime
-    const enrichResults = await mapWithConcurrency(deviceList, 6, (d) => {
-      const preferred = tenantToKey(d.tenantName);
-      if (preferred) return apiDeviceStatus(d.deviceId, preferred).catch(err => {
-        if (err && err.status === 429) throw err; // rate-limited — a second key won't fix that
-        return apiDeviceStatusAuto(d.deviceId);
+    // Merge each device's /status result onto deviceList in place, and
+    // re-render incrementally as results come in (throttled to ~400ms)
+    // instead of waiting for the whole fleet to finish. With pacing this
+    // deliberately slow (to avoid 429s), waiting for every device before
+    // showing anything made the table look stuck rather than progressing.
+    function mergeStatus(d, value) {
+      if (!value) return d;
+      return Object.assign(d, {
+        batteryMillivolts: value.batteryMillivolts,
+        batteryLevel: value.batteryLevel,
+        lastSeen: value.lastSeen,
+        lastHelloAt: value.lastHelloAt,
+        lastHelloResetReason: value.lastHelloResetReason,
+        healthState: value.healthState,
+        healthReason: value.healthReason,
+        imei: value.imei || d.imei,
+        partnerId: value.partnerId || d.partnerId,
+        isCommissioned: value.isCommissioned,
+        resetReason: value.resetReason,
+        hasData: value.hasData,
+        // Location fields — prefer /status, keep platform/devices value as fallback.
+        // Use explicit checks so empty string from /status doesn't clobber good data.
+        location:    (value.location    && String(value.location).trim())    || d.location    || '',
+        siteAddress: (value.siteAddress && String(value.siteAddress).trim()) ||
+                     (value.address     && String(value.address).trim())     || d.siteAddress || '',
+        siteName:    (value.siteName    && String(value.siteName).trim())    ||
+                     (value.name        && String(value.name).trim())        || d.siteName    || '',
       });
-      return apiDeviceStatusAuto(d.deviceId);
+    }
+
+    let enrichedCount = 0;
+    let lastIncrementalRender = 0;
+    function maybeIncrementalRender(force) {
+      const now = Date.now();
+      if (!force && now - lastIncrementalRender < 400) return; // throttle re-renders
+      lastIncrementalRender = now;
+      state.devices = deviceList;
+      applyFilter();
+      setConn('warn', 'enriching ' + deviceList.length + ' devices… (' + enrichedCount + ' done)');
+    }
+
+    // Phase 2: enrich each device with /status data — concurrency-capped
+    // AND paced (was unbounded parallel, then just concurrency-capped;
+    // both still triggered 429s with enough devices) — for battery,
+    // health, uptime. Lowered from 6 to 3 lanes after 429s persisted.
+    await mapWithConcurrency(deviceList, 3, async (d, i) => {
+      const preferred = tenantToKey(d.tenantName);
+      const value = preferred
+        ? await apiDeviceStatus(d.deviceId, preferred).catch(err => {
+            if (err && err.status === 429) throw err; // rate-limited — a second key won't fix that
+            return apiDeviceStatusAuto(d.deviceId);
+          })
+        : await apiDeviceStatusAuto(d.deviceId);
+      deviceList[i] = mergeStatus(deviceList[i], value);
+      if (value) enrichedCount++;
+      maybeIncrementalRender(false);
+      return value;
     });
 
     // Merge status fields onto each device record
-    deviceList = deviceList.map((d, i) => {
-      const r = enrichResults[i];
-      if (r.status === 'fulfilled' && r.value) {
-        return Object.assign({}, d, {
-          batteryMillivolts: r.value.batteryMillivolts,
-          batteryLevel: r.value.batteryLevel,
-          lastSeen: r.value.lastSeen,
-          lastHelloAt: r.value.lastHelloAt,
-          lastHelloResetReason: r.value.lastHelloResetReason,
-          healthState: r.value.healthState,
-          healthReason: r.value.healthReason,
-          imei: r.value.imei || d.imei,
-          partnerId: r.value.partnerId || d.partnerId,
-          isCommissioned: r.value.isCommissioned,
-          resetReason: r.value.resetReason,
-          hasData: r.value.hasData,
-          // Location fields — prefer /status, keep platform/devices value as fallback.
-          // Use explicit checks so empty string from /status doesn't clobber good data.
-          location:    (r.value.location    && String(r.value.location).trim())    || d.location    || '',
-          siteAddress: (r.value.siteAddress && String(r.value.siteAddress).trim()) ||
-                       (r.value.address     && String(r.value.address).trim())     || d.siteAddress || '',
-          siteName:    (r.value.siteName    && String(r.value.siteName).trim())    ||
-                       (r.value.name        && String(r.value.name).trim())        || d.siteName    || '',
-        });
-      }
-      return d;
-    });
-
     state.devices = deviceList;
     renderCounters(overview, deviceList);
     populatePartnerFilter(deviceList);
     populateExportDevices(deviceList);
-    applyFilter();
+    maybeIncrementalRender(true);
 
-    const enrichedCount = enrichResults.filter(r => r.status === 'fulfilled' && r.value).length;
     setConn('good', 'connected · ' + deviceList.length + ' devices · ' + enrichedCount + ' enriched');
     $('lastRefresh').textContent = new Date().toLocaleTimeString();
     if (time != null) $('apiTime').textContent = new Date(time * 1000).toLocaleTimeString();
